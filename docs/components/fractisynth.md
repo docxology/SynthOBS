@@ -40,6 +40,8 @@ and checked by static/behavioral tests.
 
 ## Build
 
+Run either example from [`plugin/fractisynth`](../../plugin/fractisynth).
+
 **macOS (verified path) — links against your installed OBS.app:**
 
 ```bash
