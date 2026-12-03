@@ -1,10 +1,17 @@
-# synthobs/
+# OBS Python console bridge
 
-The obspython console bridge for OBS. `synthobs_console.py` is loaded in OBS
-via **Tools → Scripts → +**; it imports the tested engine (`src/synthobs`) —
-including `apply_command` for the `/mode`, `/transducer`, `/swo`,
-`/dashboard` grammar — rather than duplicating console logic, and exposes
-deterministic dashboard plan/build dry-runs outside OBS. Install/usage
-details: `../../docs/usage.md` and `../../docs/command-grammar.md`.
+Load [`synthobs_console.py`](../../plugin/synthobs/synthobs_console.py) through
+**Tools → Scripts → +** in OBS. The bridge imports the tested engine and uses
+`apply_command` for `/mode`, `/transducer`, `/swo`, and `/dashboard`.
 
-Part of the Fracti lane. Parent: `../README.md`.
+Enter the following in the console command field to preview the seven-layer
+Awareness dashboard plan.
+
+```text
+/dashboard plan --name=Awareness
+```
+
+See the [usage guide](../usage.md) for OBS setup and the
+[command grammar](../command-grammar.md) for plan and build behavior.
+The [dashboard tests](../../tests/test_interaction_and_layers.py) exercise the
+preview outside OBS.

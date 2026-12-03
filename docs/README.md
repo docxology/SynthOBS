@@ -38,7 +38,7 @@ Author affiliation: **FractiAI / Active Inference Institute**.
 | [Component guides](components/README.md), [scripts](scripts.md) | Find source and build boundaries |
 | [Testing](testing.md), [test inventory](test-inventory.md) | Understand the measured real-I/O coverage suite and how to run it |
 | [scholarship.md](scholarship.md) | Read the source hierarchy, claim-to-evidence policy, and citation ledger |
-| [TODO.md](TODO.md), [roadmap](ROADMAP.md), [historical commissioning notes](history/ISA.md) | Follow maintenance and development history |
+| [TODO.md](TODO.md), [roadmap](ROADMAP.md), [project history](history/README.md) | Follow maintenance and development history |
 | [Release contract](RELEASE.md), [CI workflows](workflows.md), [repository metadata](github.md) | Inspect distribution and automation |
 
 ## The 60-second tour
