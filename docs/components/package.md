@@ -11,7 +11,7 @@ Full API reference: [`../../docs/engine.md`](../engine.md). Golden-ratio math:
 [`../../docs/golden-ratio.md`](../golden-ratio.md). System map:
 [`../../docs/architecture.md`](../architecture.md).
 
-## The 15 modules
+## Module map
 
 | Module | Responsibility |
 | --- | --- |
@@ -28,6 +28,8 @@ Full API reference: [`../../docs/engine.md`](../engine.md). Golden-ratio math:
 | `layers.py` | Deterministic OBS dashboard/layer plans for Wavefield, Telemetry HUD, and Solar Graph. |
 | `history.py` | Bounded telemetry history ring buffer feeding the HUD waveform sparklines. |
 | `provenance.py` | Telemetry-record packing, default checksum plus opt-in HMAC authenticity, LSB/visible-signature embedding, and fail-closed validation. |
+| `artifacts.py` | Byte checksums and PNG and WAV metadata checks for publication evidence. |
+| `scholarship.py` | Validates the source and claim ledger against bibliography keys and declared evidence paths. |
 | `engine.py` | `SynthEngine` — orchestrates calibration, layout, and modulation; refuses to modulate pre-calibration. |
 | `verification.py` | Pure live-gate oracle: audio-meter ROI scoring (`uv.y > 0.955`) and `GateResult` pass/fail/skip. |
 
