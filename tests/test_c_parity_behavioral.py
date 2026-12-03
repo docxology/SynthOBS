@@ -188,6 +188,49 @@ def test_native_rtsw_parser_matches_python_current_and_rejected_rows(tmp_path: P
         assert float(native_rejected[0]) == -1.0
         assert int(native_rejected[1]) == 0
 
+    offset = timezone(timedelta(hours=2))
+    invalid_timestamps = (
+        (stamp(now) + "junk", 3600.0),
+        ((now - timedelta(hours=2)).astimezone(offset).isoformat(), 3600.0),
+        ("2026-02-30T01:00:00Z", 10**12),
+    )
+    for timestamp, window in invalid_timestamps:
+        rejected = [{**feed[2], "time_tag": timestamp}]
+        with pytest.raises(TelemetryUnavailable):
+            parse_noaa_solar_wind(rejected, now=now, max_age_s=window)
+        with pytest.raises(TelemetryUnavailable):
+            parse_noaa_plasma_series(rejected, now=now, max_age_s=window)
+        native_rejected = run(rejected, window)
+        assert float(native_rejected[0]) == -1.0
+        assert int(native_rejected[1]) == 0
+
+    # The older observation has a later local clock label because of its offset.
+    offset_older = (now - timedelta(minutes=45)).astimezone(timezone(timedelta(hours=1)))
+    reordered = [
+        {**feed[2], "time_tag": stamp(now - timedelta(minutes=10))},
+        {**feed[1], "time_tag": offset_older.isoformat()},
+    ]
+    wind = parse_noaa_solar_wind(reordered, now=now, max_age_s=3600.0)
+    density, speed, _ = parse_noaa_plasma_series(reordered, now=now, max_age_s=3600.0)
+    native = run(reordered)
+    assert float(native[0]) == pytest.approx(wind.speed_kms)
+    assert int(native[1]) == len(speed) == 2
+    assert [float(native[2]), float(native[3])] == pytest.approx(density)
+    assert [float(native[4]), float(native[5])] == pytest.approx(speed)
+
+    invalid_latest = [feed[1], {**feed[2], "proton_speed": 0.0}]
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_solar_wind(invalid_latest, now=now, max_age_s=3600.0)
+    assert float(run(invalid_latest)[0]) == -1.0
+
+    fractional = [
+        {**feed[1], "time_tag": now.replace(microsecond=100000).isoformat()},
+        {**feed[2], "time_tag": now.replace(microsecond=500000).isoformat()},
+    ]
+    assert float(run(fractional)[0]) == pytest.approx(
+        parse_noaa_solar_wind(fractional, now=now, max_age_s=3600.0).speed_kms
+    )
+
 
 @pytest.mark.parametrize("x,threshold", _GRID)
 def test_c_matches_python_on_grid(c_kernel, x: float, threshold: float) -> None:  # type: ignore[no-untyped-def]
