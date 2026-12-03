@@ -74,6 +74,14 @@ each of these conditions. A 500, a truncated body, a negative
 flux, a zero sunspot count, and a stale timestamp each have a dedicated test asserting
 the raise.
 
+For native RTSW wind readings, first select the newest parseable active timestamp
+and then check its age and positive wind speed. The parser resolves UTC offsets
+before comparing timestamps and rejects malformed dates or trailing timestamp text.
+The plasma chart sorts by the same UTC instants and keeps the valid rows within the
+freshness window. The offline C/Python parity tests exercise these paths using
+synthetic JSON in a standalone C harness.
+[Native parser](../plugin/fractisynth/src/rtsw_parser.h) · [Parity tests](../tests/test_c_parity_behavioral.py)
+
 ### API
 
 ```python

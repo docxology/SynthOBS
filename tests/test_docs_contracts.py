@@ -397,6 +397,8 @@ def test_current_status_docs_do_not_contain_stale_baselines() -> None:
 
 
 def test_current_status_docs_pin_live_suite_baseline() -> None:
+    count = int(CURRENT_TEST_COUNT)
+    headline_count = re.compile(rf"\b(?:{count}|{count:,})\b")
     status_docs = [
         ROOT / "README.md",
         ROOT / "docs" / "README.md",
@@ -410,7 +412,7 @@ def test_current_status_docs_pin_live_suite_baseline() -> None:
     ]
     for path in status_docs:
         text = path.read_text(encoding="utf-8")
-        assert CURRENT_TEST_COUNT in text, f"{path.relative_to(ROOT)} missing current test count"
+        assert headline_count.search(text), f"{path.relative_to(ROOT)} missing current test count"
         assert CURRENT_COVERAGE in text, f"{path.relative_to(ROOT)} missing current coverage"
 
 

@@ -17,24 +17,81 @@
 #include <string.h>
 #include <time.h>
 
-static bool synthobs_timestamp_is_fresh(const char *raw, double max_age_seconds)
+static bool synthobs_read_digits(const char **text, int count, int *out)
 {
-	if (!raw || !isfinite(max_age_seconds) || max_age_seconds < 0.0)
+	int value = 0;
+	const char *cursor = *text;
+	for (int i = 0; i < count; i++) {
+		if (*cursor < '0' || *cursor > '9')
+			return false;
+		value = 10 * value + (*cursor++ - '0');
+	}
+	*text = cursor;
+	*out = value;
+	return true;
+}
+
+static bool synthobs_consume(const char **text, char expected)
+{
+	if (**text != expected)
 		return false;
-	int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
-	int fields = sscanf(raw, "%4d-%2d-%2dT%2d:%2d:%2d", &year, &month, &day,
-				    &hour, &minute, &second);
-	if (fields < 3)
-		fields = sscanf(raw, "%4d-%2d-%2d", &year, &month, &day);
-	if (fields < 3 || year < 1970 || month < 1 || month > 12 || day < 1 || day > 31)
+	(*text)++;
+	return true;
+}
+
+/* Accept a UTC calendar date or an extended ISO timestamp with optional fraction and offset. */
+static bool synthobs_parse_timestamp(const char *raw, double *out)
+{
+	int year, month, day;
+	if (!raw || !synthobs_read_digits(&raw, 4, &year) || !synthobs_consume(&raw, '-') ||
+	    !synthobs_read_digits(&raw, 2, &month) || !synthobs_consume(&raw, '-') ||
+	    !synthobs_read_digits(&raw, 2, &day) || year < 1970 || month < 1 || month > 12 ||
+	    day < 1)
 		return false;
+	static const int month_days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+	bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+	if (day > month_days[month - 1] + (month == 2 && leap))
+		return false;
+
+	int hour = 0, minute = 0, second = 0, offset = 0;
+	double fraction = 0.0;
+	if (*raw != '\0') {
+		if ((!synthobs_consume(&raw, 'T') && !synthobs_consume(&raw, ' ')) ||
+		    !synthobs_read_digits(&raw, 2, &hour) || !synthobs_consume(&raw, ':') ||
+		    !synthobs_read_digits(&raw, 2, &minute) || !synthobs_consume(&raw, ':') ||
+		    !synthobs_read_digits(&raw, 2, &second) || hour > 23 || minute > 59 || second > 59)
+			return false;
+		if (synthobs_consume(&raw, '.')) {
+			if (*raw < '0' || *raw > '9')
+				return false;
+			for (double place = 0.1; *raw >= '0' && *raw <= '9'; place *= 0.1)
+				fraction += (*raw++ - '0') * place;
+		}
+		if (*raw == '+' || *raw == '-') {
+			int sign = *raw++ == '+' ? 1 : -1;
+			int offset_hour, offset_minute = 0;
+			if (!synthobs_read_digits(&raw, 2, &offset_hour))
+				return false;
+			if ((synthobs_consume(&raw, ':') || (*raw >= '0' && *raw <= '9')) &&
+			    !synthobs_read_digits(&raw, 2, &offset_minute))
+				return false;
+			if (offset_hour > 23 || offset_minute > 59)
+				return false;
+			offset = sign * (3600 * offset_hour + 60 * offset_minute);
+		} else {
+			synthobs_consume(&raw, 'Z');
+		}
+		if (*raw != '\0')
+			return false;
+	}
+
 	struct tm parsed = {0};
 	parsed.tm_year = year - 1900;
 	parsed.tm_mon = month - 1;
 	parsed.tm_mday = day;
-	parsed.tm_hour = fields >= 6 ? hour : 0;
-	parsed.tm_min = fields >= 6 ? minute : 0;
-	parsed.tm_sec = fields >= 6 ? second : 0;
+	parsed.tm_hour = hour;
+	parsed.tm_min = minute;
+	parsed.tm_sec = second;
 #if defined(_WIN32)
 	time_t observed = _mkgmtime(&parsed);
 #else
@@ -42,8 +99,23 @@ static bool synthobs_timestamp_is_fresh(const char *raw, double max_age_seconds)
 #endif
 	if (observed == (time_t)-1)
 		return false;
-	double age = difftime(time(NULL), observed);
+	*out = (double)observed - offset + fraction;
+	return true;
+}
+
+static bool synthobs_observation_is_fresh(double observed, double max_age_seconds)
+{
+	if (!isfinite(max_age_seconds) || max_age_seconds < 0.0)
+		return false;
+	double age = (double)time(NULL) - observed;
 	return age <= max_age_seconds && age >= -max_age_seconds;
+}
+
+static inline bool synthobs_timestamp_is_fresh(const char *raw, double max_age_seconds)
+{
+	double observed;
+	return synthobs_parse_timestamp(raw, &observed) &&
+	       synthobs_observation_is_fresh(observed, max_age_seconds);
 }
 
 static const char *synthobs_json_object_end(const char *obj)
@@ -115,27 +187,33 @@ static float synthobs_extract_rtsw_wind_speed(const char *json, double max_age_s
 {
 	if (!json || !isfinite(max_age_seconds) || max_age_seconds < 0.0)
 		return -1.0f;
-	float best = -1.0f;
-	char best_time[32] = {0};
+	float latest_speed = -1.0f;
+	double latest_time = 0.0;
+	bool have_latest = false;
 	const char *p = json;
 	while ((p = strchr(p, '{')) != NULL) {
 		const char *oend = synthobs_json_object_end(p);
 		if (!oend)
 			break;
-		char time_tag[32] = {0};
-		float speed = -1.0f;
+		char time_tag[64] = {0};
+		double observed;
 		if (!synthobs_json_bool_field_is_false(p, oend, "active") &&
 		    synthobs_json_string_field(p, oend, "time_tag", time_tag, sizeof(time_tag)) &&
-		    synthobs_json_number_field(p, oend, "proton_speed", &speed) &&
-		    speed > 0.0f && synthobs_timestamp_is_fresh(time_tag, max_age_seconds) &&
-		    (best_time[0] == '\0' || strcmp(time_tag, best_time) > 0)) {
-			memcpy(best_time, time_tag, sizeof(best_time));
-			best_time[sizeof(best_time) - 1] = '\0';
-			best = speed;
+		    synthobs_parse_timestamp(time_tag, &observed) &&
+		    (!have_latest || observed > latest_time)) {
+			float speed;
+			have_latest = true;
+			latest_time = observed;
+			latest_speed = synthobs_json_number_field(p, oend, "proton_speed", &speed) &&
+					       speed > 0.0f
+					       ? speed
+					       : -1.0f;
 		}
 		p = oend + 1;
 	}
-	return best;
+	if (!have_latest || !synthobs_observation_is_fresh(latest_time, max_age_seconds))
+		return -1.0f;
+	return latest_speed;
 }
 
 static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, float *speed,
@@ -145,7 +223,7 @@ static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, f
 	    max_age_seconds < 0.0)
 		return 0;
 	int n = 0;
-	char times[256][32] = {{0}};
+	double times[256];
 	if (max > (int)(sizeof(times) / sizeof(times[0])))
 		max = (int)(sizeof(times) / sizeof(times[0]));
 	const char *p = json;
@@ -153,7 +231,8 @@ static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, f
 		const char *oend = synthobs_json_object_end(p);
 		if (!oend)
 			break;
-		char time_tag[32] = {0};
+		char time_tag[64] = {0};
+		double observed;
 		float d = 0.0f, s = 0.0f, t = 0.0f;
 		if (!synthobs_json_bool_field_is_false(p, oend, "active") &&
 		    synthobs_json_string_field(p, oend, "time_tag", time_tag, sizeof(time_tag)) &&
@@ -161,16 +240,17 @@ static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, f
 		    synthobs_json_number_field(p, oend, "proton_speed", &s) &&
 		    synthobs_json_number_field(p, oend, "proton_temperature", &t) && s > 0.0f &&
 		    isfinite(d) && isfinite(s) && isfinite(t) &&
-		    synthobs_timestamp_is_fresh(time_tag, max_age_seconds)) {
+		    synthobs_parse_timestamp(time_tag, &observed) &&
+		    synthobs_observation_is_fresh(observed, max_age_seconds)) {
 			int insert_at = n;
-			while (insert_at > 0 && strcmp(times[insert_at - 1], time_tag) > 0) {
-				memcpy(times[insert_at], times[insert_at - 1], sizeof(times[0]));
+			while (insert_at > 0 && times[insert_at - 1] > observed) {
+				times[insert_at] = times[insert_at - 1];
 				density[insert_at] = density[insert_at - 1];
 				speed[insert_at] = speed[insert_at - 1];
 				temp[insert_at] = temp[insert_at - 1];
 				insert_at--;
 			}
-			memcpy(times[insert_at], time_tag, sizeof(times[0]));
+			times[insert_at] = observed;
 			density[insert_at] = d;
 			speed[insert_at] = s;
 			temp[insert_at] = t;
