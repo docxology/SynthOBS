@@ -28,7 +28,9 @@ def _default_wheel() -> Path:
         raise FileNotFoundError(
             "no synthobs wheel found; run `uv build` before package_smoke.py"
         )
-    return wheels[-1]
+    if len(wheels) > 1:
+        raise ValueError("multiple wheels in dist; pass --wheel with the artifact to test")
+    return wheels[0]
 
 
 def run_smoke(wheel: Path) -> dict[str, object]:
@@ -84,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--wheel",
         type=Path,
-        help="wheel to install (default: newest dist/synthobs-*.whl)",
+        help="wheel to install (default: the only dist/synthobs-*.whl)",
     )
     args = parser.parse_args(argv)
     try:
@@ -93,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         FileNotFoundError,
         OSError,
         subprocess.CalledProcessError,
-        json.JSONDecodeError,
+        ValueError,
     ) as exc:
         print(f"FAIL: package smoke: {exc}", file=sys.stderr)
         return 1
