@@ -129,6 +129,9 @@ uv build
 uv run python scripts/package_smoke.py
 ```
 
+If `dist/` contains multiple wheels, pass the path printed by `uv build` to
+`python scripts/package_smoke.py --wheel PATH`.
+
 Generated manifest (16 figure entries: 13 analytical figures and 3 promoted live
 captures). The manuscript bundle also retains one operator-context screenshot outside
 the analytical manifest:
