@@ -65,7 +65,7 @@ class SolarWavefieldOscillator:
             return False
         try:
             valid_wind = math.isfinite(solar_wind_kms) and solar_wind_kms > 0.0
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             valid_wind = False
         if not valid_wind:
             return False
@@ -97,14 +97,18 @@ class SolarWavefieldOscillator:
             return False
         try:
             valid_inputs = math.isfinite(current_flux) and current_flux > 0.0 and active_spots > 0
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             valid_inputs = False
         if not valid_inputs:
             self.is_calibrated = False
             return False
 
-        vector = phase_vector(current_flux, active_spots)
-        if not math.isfinite(vector):  # defensive: never publish NaN/Inf
+        try:
+            vector = phase_vector(current_flux, active_spots)
+        except (OverflowError, TypeError, ValueError):
+            self.is_calibrated = False
+            return False
+        if not math.isfinite(vector) or vector <= 0.0:  # defensive: never publish NaN/Inf
             self.is_calibrated = False
             return False
 

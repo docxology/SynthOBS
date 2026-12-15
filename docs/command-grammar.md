@@ -115,6 +115,8 @@ input that produces a partial or silent result.
 
 ## Inside OBS
 
+Type the command, then select **Run command**. Editing or reloading a draft never executes it. Mode selection stays in the Python engine. Bind validates the request without installing a filter. Plan works offline. Build requires idle OBS outputs, the native console and unused names.
+
 The obspython console script (`plugin/synthobs/synthobs_console.py`) exposes
 `apply_command(line)`, which runs a line through this exact parser and drives the **real
 engine** with the result — returning a status string on success or an `ERROR: …` string

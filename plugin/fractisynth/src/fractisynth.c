@@ -1,5 +1,5 @@
 /*
- * FractiSynth — the native transducer core for SynthOBS (v1.618).
+ * FractiSynth — the native transducer core for SynthOBS (v1.619).
  *
  * A libobs plugin exposing three filters and an interactive console source bound
  * natively to El Gran Sol's Fractal
@@ -37,6 +37,7 @@
 #include <stdio.h>
 #include <time.h>
 
+#include "telemetry_health.h"
 #include "text8x8.h"   /* embedded bitmap font + RGBA draw helpers (Telemetry HUD) */
 #include "sha256.h"    /* FIPS-180-4 SHA-256 — provenance signature, matches Python */
 #include "rtsw_parser.h" /* current NOAA RTSW object feed; standalone-testable mirror */
@@ -72,6 +73,7 @@ OBS_MODULE_USE_DEFAULT_LOCALE("fractisynth", "en-US")
 #define NOAA_XRAY_URL "https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"
 #define NOAA_KP_URL "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json"
 #define TELEMETRY_POLL_SECONDS 60
+#define POLL_TIMEOUT_SECONDS (2 * TELEMETRY_POLL_SECONDS)
 #define TELEMETRY_MAX_AGE_SECONDS (3 * 60 * 60)
 #define REGIONS_MAX_AGE_SECONDS (3 * 24 * 60 * 60)
 #define M_TWO_PI 6.28318530717958647692f
@@ -105,6 +107,7 @@ typedef struct fractisynth_swo {
 } fractisynth_swo_t;
 
 static fractisynth_swo_t g_swo = {0.0f, 0, 1.0f, false, 0.0f, 0.0f, 0.0f, false};
+static struct synthobs_poll g_primary_poll;
 static pthread_mutex_t g_swo_mutex = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int g_console_theme = 0; /* exported to the Qt dock; default Observatory */
 
@@ -234,7 +237,7 @@ static bool synchronize_swo_calibration(fractisynth_swo_t *swo, float current_fl
 	}
 
 	float vector = (current_flux / (float)active_spots) * EGS_PHI;
-	if (!isfinite(vector)) {
+	if (!isfinite(vector) || vector <= 0.0f) {
 		swo->is_calibrated = false;
 		return false;
 	}
@@ -266,6 +269,29 @@ static bool synchronize_gateway_lock(fractisynth_swo_t *swo, float solar_wind_km
 	swo->lock_strength = fabsf(cosf(phase));
 	swo->gateway_locked = true;
 	return true;
+}
+
+/* Writer holds g_swo_mutex. A bad plane must leave its prior DSP values
+ * intact. The current badge requires two successes from this same poll. */
+static struct synthobs_poll update_primary_poll(fractisynth_swo_t *swo, float flux, int spots,
+						float wind, double flux_at, double regions_at,
+						double wind_at, uint64_t now_ns, time_t utc)
+{
+	fractisynth_swo_t next = *swo;
+	/* Time can cross an observation deadline during another blocking fetch. */
+	bool amplitude = utc > 0 && isfinite(flux_at) && isfinite(regions_at) &&
+			 flux_at <= utc && regions_at <= utc &&
+			 utc - flux_at <= TELEMETRY_MAX_AGE_SECONDS &&
+			 utc - regions_at <= REGIONS_MAX_AGE_SECONDS &&
+			 synchronize_swo_calibration(&next, flux, spots);
+	if (amplitude)
+		*swo = next;
+	bool gateway = utc > 0 && isfinite(wind_at) && wind_at <= utc &&
+		       utc - wind_at <= TELEMETRY_MAX_AGE_SECONDS &&
+		       synchronize_gateway_lock(swo, wind);
+	double deadline = fmin(fmin(flux_at, wind_at) + TELEMETRY_MAX_AGE_SECONDS,
+			       regions_at + REGIONS_MAX_AGE_SECONDS);
+	return synthobs_poll_result(amplitude && gateway, now_ns, utc, deadline);
 }
 
 /* Thread-safe read of the current phase vector (last verified value). */
@@ -430,7 +456,7 @@ static char *telemetry_http_get(const char *url)
 	 * (also threaded) — see telemetry_thread_stop. */
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-	curl_easy_setopt(curl, CURLOPT_USERAGENT, "FractiSynth/1.618");
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, "FractiSynth/1.619");
 	/* Abort a hung transfer as soon as shutdown is requested. */
 	curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_abort_cb);
@@ -449,29 +475,31 @@ static char *telemetry_http_get(const char *url)
 	return buf.data;
 }
 
-static float extract_last_flux(const char *json)
+static float extract_last_flux(const char *json, double *observed)
 {
 	if (!json)
 		return -1.0f;
 	float latest_flux = -1.0f;
-	char latest_time[32] = {0};
+	double latest = -1.0;
 	const char *p = json;
 	while ((p = strchr(p, '{')) != NULL) {
 		const char *oend = synthobs_json_object_end(p);
 		if (!oend)
-			break;
-		char time_tag[32] = {0};
-		float flux = -1.0f;
+			return -1.0f;
+		char time_tag[64] = {0};
+		double utc;
 		if (synthobs_json_string_field(p, oend, "time_tag", time_tag, sizeof(time_tag)) &&
-		    synthobs_json_number_field(p, oend, "flux", &flux) && flux > 0.0f &&
-		    synthobs_timestamp_is_fresh(time_tag, TELEMETRY_MAX_AGE_SECONDS) &&
-		    (latest_time[0] == '\0' || strcmp(time_tag, latest_time) > 0)) {
-			memcpy(latest_time, time_tag, sizeof(latest_time));
-			latest_time[sizeof(latest_time) - 1] = '\0';
-			latest_flux = flux;
+		    synthobs_parse_timestamp(time_tag, &utc) && utc > latest) {
+			float flux;
+			latest = utc;
+			latest_flux = synthobs_timestamp_is_fresh(time_tag, TELEMETRY_MAX_AGE_SECONDS) &&
+					      synthobs_json_number_field(p, oend, "flux", &flux) && flux > 0.0f
+					      ? flux : -1.0f;
 		}
 		p = oend + 1;
 	}
+	if (latest_flux > 0.0f)
+		*observed = latest;
 	return latest_flux;
 }
 
@@ -498,7 +526,7 @@ static int read_observed_date(const char *p, char *out)
  * Dependency-free; returns -1 when no region is
  * found (fail closed). Verified live: 10 regions vs the old 601-record over-count.
  */
-static int extract_active_region_count(const char *json)
+static int extract_active_region_count(const char *json, double *observed)
 {
 	if (!json)
 		return -1;
@@ -514,7 +542,8 @@ static int extract_active_region_count(const char *json)
 	}
 	if (maxdate[0] == '\0')
 		return -1;
-	if (!synthobs_timestamp_is_fresh(maxdate, REGIONS_MAX_AGE_SECONDS))
+	if (!synthobs_timestamp_is_fresh(maxdate, REGIONS_MAX_AGE_SECONDS) ||
+	    !synthobs_parse_timestamp(maxdate, observed))
 		return -1;
 
 	/* pass 2: count records whose observed_date equals the latest */
@@ -533,9 +562,9 @@ static int extract_active_region_count(const char *json)
  * Extract the bulk solar-wind speed (km/s) from NOAA's current object feed.
  * Returns -1.0f when no positive speed is found (fail closed).
  */
-static float extract_last_wind_speed(const char *json)
+static float extract_last_wind_speed(const char *json, double *observed)
 {
-	return synthobs_extract_rtsw_wind_speed(json, TELEMETRY_MAX_AGE_SECONDS);
+	return synthobs_extract_rtsw_wind_observation(json, TELEMETRY_MAX_AGE_SECONDS, observed);
 }
 
 static int parse_rtsw_plasma_series(const char *json, float *density, float *speed, float *temp, int max)
@@ -610,24 +639,52 @@ static int parse_kp_series(const char *json, float *out, int max)
 	return n;
 }
 
+/* A known failed request must clear the live badge before another
+ * potentially slow transfer starts. Keep the DSP values untouched. */
+static void expire_primary_poll(void)
+{
+	pthread_mutex_lock(&g_swo_mutex);
+	g_primary_poll = (struct synthobs_poll){0};
+	pthread_mutex_unlock(&g_swo_mutex);
+}
+
 static void *telemetry_thread_fn(void *arg)
 {
 	UNUSED_PARAMETER(arg);
 
 	while (atomic_load(&g_telemetry_run)) {
+		double flux_at = 0, regions_at = 0, wind_at = 0;
 		char *flux_json = telemetry_http_get(NOAA_F107_URL);
+		float flux = extract_last_flux(flux_json, &flux_at);
+		if (flux <= 0.0f)
+			expire_primary_poll();
 		/* Bail before each subsequent blocking fetch if shutdown was requested
 		 * while the prior one was in flight — bounds unload latency. */
 		char *spot_json = atomic_load(&g_telemetry_run)
 					  ? telemetry_http_get(NOAA_SUNSPOT_URL)
 					  : NULL;
+		int spots = extract_active_region_count(spot_json, &regions_at);
+		if (spots <= 0)
+			expire_primary_poll();
 		char *wind_json = atomic_load(&g_telemetry_run)
 					  ? telemetry_http_get(NOAA_SOLARWIND_URL)
 					  : NULL;
 
-		float flux = extract_last_flux(flux_json);
-		int spots = extract_active_region_count(spot_json);
-		float wind = extract_last_wind_speed(wind_json);
+		float wind = extract_last_wind_speed(wind_json, &wind_at);
+
+		/* Commit independently valid planes together, before optional graph
+		 * requests. Neither a rejected calibration nor a network error can
+		 * replace the previous values used by the filters. */
+		pthread_mutex_lock(&g_swo_mutex);
+		g_primary_poll = update_primary_poll(&g_swo, flux, spots, wind, flux_at, regions_at,
+						     wind_at, os_gettime_ns(), time(NULL));
+		bool complete = g_primary_poll.received_utc > 0;
+		pthread_mutex_unlock(&g_swo_mutex);
+		if (complete)
+			blog(LOG_INFO, "[fractisynth] SWO phase=%.4f wind=%.1f km/s",
+			     swo_phase_vector(), wind);
+		else
+			blog(LOG_WARNING, "[fractisynth] telemetry incomplete, holding unavailable channels");
 
 		/* Store the FULL plasma series for the realtime solar-data graphs. */
 		if (wind_json) {
@@ -659,35 +716,6 @@ static void *telemetry_thread_fn(void *arg)
 				if (kn > 1)
 					series_store(SER_KP, kp, kn);
 				bfree(kp_json);
-			}
-		}
-
-		/* Amplitude plane: only lock with genuinely live, positive values. Any
-		 * failure leaves g_swo holding its last verified vector. */
-		if (isfinite(flux) && flux > 0.0f && spots > 0) {
-			pthread_mutex_lock(&g_swo_mutex);
-			bool ok = synchronize_swo_calibration(&g_swo, flux, spots);
-			pthread_mutex_unlock(&g_swo_mutex);
-			if (ok)
-				blog(LOG_INFO,
-				     "[fractisynth] SWO locked: flux=%.1f spots=%d phase=%.4f",
-				     flux, spots, swo_phase_vector());
-		} else {
-			blog(LOG_WARNING,
-			     "[fractisynth] telemetry unavailable — holding last vector");
-		}
-
-		/* EGS gateway (phase) plane: independent fail-closed lock from wind. */
-		if (isfinite(wind) && wind > 0.0f) {
-			pthread_mutex_lock(&g_swo_mutex);
-			bool wok = synchronize_gateway_lock(&g_swo, wind);
-			pthread_mutex_unlock(&g_swo_mutex);
-			if (wok) {
-				float lk = 0.0f, ph = 0.0f;
-				gateway_read(&lk, &ph);
-				blog(LOG_INFO,
-				     "[fractisynth] gateway lock: wind=%.1f km/s lock=%.3f phase=%.3f",
-				     wind, lk, ph);
 			}
 		}
 
@@ -1145,10 +1173,12 @@ struct fractisynth_dock_state {
 	int audio_active;
 };
 
-void fractisynth_get_state(struct fractisynth_dock_state *out)
+/* The existing state ABI describes retained values. Return current poll
+ * status and its acquisition time in the same critical section. */
+bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acquired)
 {
 	if (!out)
-		return;
+		return false;
 	pthread_mutex_lock(&g_swo_mutex);
 	out->phase_vector = g_swo.system_phase_vector;
 	out->flux = g_swo.active_f107_flux;
@@ -1170,10 +1200,20 @@ void fractisynth_get_state(struct fractisynth_dock_state *out)
 	} else {
 		out->verdict = 0;
 	}
+	bool current = synthobs_poll_current(g_primary_poll, os_gettime_ns(), time(NULL),
+					     POLL_TIMEOUT_SECONDS);
+	if (acquired)
+		*acquired = current ? (uint32_t)g_primary_poll.received_utc : 0;
 	pthread_mutex_unlock(&g_swo_mutex);
 	bool has_audio = false;
 	audio_envelope_read(&out->audio_rms, &out->audio_peak, &out->audio_reactivity, &has_audio);
 	out->audio_active = has_audio ? 1 : 0;
+	return current;
+}
+
+void fractisynth_get_state(struct fractisynth_dock_state *out)
+{
+	(void)fractisynth_read_snapshot(out, NULL);
 }
 
 int fractisynth_get_console_theme(void)
@@ -1940,7 +1980,9 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 	t8_fill_rect(b, W, H, 0, 0, W, 4, 58, 175, 169, 255); /* top accent */
 
 	struct fractisynth_dock_state st;
-	fractisynth_get_state(&st);
+	uint32_t acquired = 0;
+	bool current = fractisynth_read_snapshot(&st, &acquired);
+	bool retained = st.swo_calibrated || st.gateway_locked;
 
 	int sc = W >= 1100 ? 3 : (W >= 700 ? 2 : 1);
 	int lsc = sc >= 3 ? 2 : 1;
@@ -1951,8 +1993,10 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 	t8_text(b, W, H, x, 14, "SYNTHOBS  EGS GATEWAY  TELEMETRY", ts, 239, 233, 220, 255);
 	int colY = 14 + 8 * ts + 26;       /* both columns begin below the title */
 	int y = colY;
-	if (st.swo_calibrated && st.gateway_locked)
+	if (current)
 		t8_text(b, W, H, x, y, "LIVE - NOAA SWPC VERIFIED", sc, 58, 175, 169, 255);
+	else if (retained)
+		t8_text(b, W, H, x, y, "HOLD - PARTIAL OR STALE DATA", sc, 232, 163, 61, 255);
 	else
 		t8_text(b, W, H, x, y, "ACQUIRING TELEMETRY...", sc, 232, 163, 61, 255);
 	y += lh + 6;
@@ -1961,7 +2005,7 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 	if (st.swo_calibrated) {
 		snprintf(ln, sizeof ln, "FLUX        %.1f SFU", (double)st.flux);
 		t8_text(b, W, H, x, y, ln, sc, 210, 205, 193, 255); y += lh;
-		snprintf(ln, sizeof ln, "SPOTS       %d", st.sunspots);
+		snprintf(ln, sizeof ln, "REGIONS     %d", st.sunspots);
 		t8_text(b, W, H, x, y, ln, sc, 210, 205, 193, 255); y += lh;
 		snprintf(ln, sizeof ln, "PHASE VEC   %.4f", (double)st.phase_vector);
 		t8_text(b, W, H, x, y, ln, sc, 232, 163, 61, 255); y += lh;
@@ -2012,19 +2056,19 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 
 	/* steganographic provenance: canonical 24B (<f i f f f I>) -> SHA-256 -> payload.
 	 * Fail closed via a READINESS gate: a signature is only computed/embedded once the
-	 * SWO is calibrated AND the gateway is locked AND flux>0. This is INTENTIONALLY
+	 * latest poll is current AND both planes are locked AND flux>0. This is INTENTIONALLY
 	 * STRICTER than the Python TelemetryRecord constructor (which would happily sign a
 	 * record with zeroed wind/lock as long as flux>0): before a gateway lock the C
 	 * snapshot zeroes wind/lock/phase (see fcv snapshot ~line 1131), so signing then
 	 * would embed reader-side sentinel zeros, not real telemetry — we refuse instead.
 	 * Crucially this does NOT silently drop the element: when not ready we print an
-	 * explicit PROVENANCE -- ACQUIRING marker and embed nothing, so "no data" and
+	 * visible HOLD or ACQUIRING marker and embed nothing, so "no data" and
 	 * "acquiring" stay visibly distinct (fail visible-but-marked, never invisible). */
-	if (st.swo_calibrated && st.gateway_locked && st.flux > 0.0f) {
+	if (current && st.swo_calibrated && st.gateway_locked && st.flux > 0.0f) {
 		uint8_t canon[24];
 		float ff = st.flux, wf = st.solar_wind_kms, lf = st.lock_strength, pf = st.wind_phase;
 		int32_t sp = st.sunspots;
-		uint32_t obs = (uint32_t)time(NULL);
+		uint32_t obs = acquired; /* poll completion time, never the repaint time */
 		memcpy(canon + 0, &ff, 4);
 		memcpy(canon + 4, &sp, 4);
 		memcpy(canon + 8, &wf, 4);
@@ -2052,7 +2096,7 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 				b[bp] = (uint8_t)((b[bp] & 0xFE) | bit);
 		}
 	} else {
-		snprintf(ln, sizeof ln, "PROVENANCE  --  ACQUIRING");
+		snprintf(ln, sizeof ln, "PROVENANCE  --  %s", retained ? "HOLD" : "ACQUIRING");
 		t8_text(b, W, H, x, H - 8 * sc - 14, ln, sc, 232, 163, 61, 255);
 	}
 
@@ -2074,11 +2118,11 @@ static void fcv_render_graph(fractisynth_console_data_t *f)
 	const char *title, *unit, *sub, *axis_left;
 	uint8_t cr, cg, cb;
 	switch (metric) {
-	case 1: ser = SER_DENS; title = "SOLAR WIND DENSITY"; unit = "P/CM3"; sub = "LIVE NOAA SWPC - 2H 1-MIN"; axis_left = "-2H"; cr = 232; cg = 163; cb = 61; break;
-	case 2: ser = SER_TEMP; title = "SOLAR WIND TEMPERATURE"; unit = "K"; sub = "LIVE NOAA SWPC - 2H 1-MIN"; axis_left = "-2H"; cr = 232; cg = 49; cb = 58; break;
-	case 3: ser = SER_XRAY; title = "GOES X-RAY FLUX 0.1-0.8NM"; unit = "W/M2"; sub = "LIVE NOAA SWPC - 6H 1-MIN - LOG"; axis_left = "-6H"; logscale = 1; cr = 200; cg = 120; cb = 232; break;
-	case 4: ser = SER_KP; title = "PLANETARY K-INDEX (KP)"; unit = ""; sub = "LIVE NOAA SWPC - 1-MIN EST"; axis_left = "-KP MIN"; cr = 120; cg = 200; cb = 120; break;
-	default: ser = SER_WIND; title = "SOLAR WIND SPEED"; unit = "KM/S"; sub = "LIVE NOAA SWPC - 2H 1-MIN"; axis_left = "-2H"; cr = 58; cg = 175; cb = 169; break;
+	case 1: ser = SER_DENS; title = "SOLAR WIND DENSITY"; unit = "P/CM3"; sub = "NOAA SWPC HISTORY - 2H 1-MIN"; axis_left = "-2H"; cr = 232; cg = 163; cb = 61; break;
+	case 2: ser = SER_TEMP; title = "SOLAR WIND TEMPERATURE"; unit = "K"; sub = "NOAA SWPC HISTORY - 2H 1-MIN"; axis_left = "-2H"; cr = 232; cg = 49; cb = 58; break;
+	case 3: ser = SER_XRAY; title = "GOES X-RAY FLUX 0.1-0.8NM"; unit = "W/M2"; sub = "NOAA SWPC HISTORY - 6H 1-MIN - LOG"; axis_left = "-6H"; logscale = 1; cr = 200; cg = 120; cb = 232; break;
+	case 4: ser = SER_KP; title = "PLANETARY K-INDEX (KP)"; unit = ""; sub = "NOAA SWPC HISTORY - 1-MIN EST"; axis_left = "-KP MIN"; cr = 120; cg = 200; cb = 120; break;
+	default: ser = SER_WIND; title = "SOLAR WIND SPEED"; unit = "KM/S"; sub = "NOAA SWPC HISTORY - 2H 1-MIN"; axis_left = "-2H"; cr = 58; cg = 175; cb = 169; break;
 	}
 
 	t8_fill_rect(b, W, H, 0, 0, W, H, 18, 18, 14, 255);
@@ -2121,7 +2165,7 @@ static void fcv_render_graph(fractisynth_console_data_t *f)
 			py = cy;
 		}
 		char ln[64], left_axis[24];
-		/* current value (big) */
+		/* Last sample in this series, whose endpoint can lag behind wall time. */
 		if (logscale)
 			snprintf(ln, sizeof ln, "%.2e %s", (double)s[n - 1], unit);
 		else if (metric == 4)
@@ -2136,13 +2180,13 @@ static void fcv_render_graph(fractisynth_console_data_t *f)
 		if (logscale) snprintf(ln, sizeof ln, "%.0e", (double)mn);
 		else snprintf(ln, sizeof ln, "%.0f", (double)mn);
 		t8_text(b, W, H, 4, gy + gh - 10, ln, 1, 150, 145, 132, 255);
-		/* time axis: metric-aware horizon (left) -> now (right) + sample count */
+		/* time axis: metric-aware horizon (left) -> last sample (right) + sample count */
 		if (metric == 4)
 			snprintf(left_axis, sizeof left_axis, "-%d MIN", n > 1 ? n - 1 : n);
 		else
 			snprintf(left_axis, sizeof left_axis, "%s", axis_left);
 		t8_text(b, W, H, gx, gy + gh + 6, left_axis, ssc, 110, 106, 96, 255);
-		t8_text(b, W, H, gx + gw - t8_text_w("NOW", ssc), gy + gh + 6, "NOW", ssc, cr, cg, cb, 255);
+		t8_text(b, W, H, gx + gw - t8_text_w("LAST", ssc), gy + gh + 6, "LAST", ssc, cr, cg, cb, 255);
 		snprintf(ln, sizeof ln, "%d SAMPLES", n);
 		t8_text(b, W, H, gx + (gw - t8_text_w(ln, 1)) / 2, gy + gh + 6, ln, 1, 110, 106, 96, 255);
 	} else {

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import math
+from http.client import HTTPException
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -63,6 +64,15 @@ class TelemetryUnavailable(RuntimeError):
     then enter Hold State without having to guess whether a partially parsed value
     is safe to publish.
     """
+
+
+def _decode(data: Any, label: str) -> Any:
+    if not isinstance(data, (str, bytes)):
+        return data
+    try:
+        return json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise TelemetryUnavailable(f"{label} is not valid JSON") from exc
 
 
 def _validated_age_window(max_age_s: float) -> float:
@@ -156,11 +166,7 @@ def parse_noaa_solar_regions(
     record carries a parseable ``observed_date``, or when the latest date is
     stale/in the future.
     """
-    if isinstance(data, (str, bytes)):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("solar-regions payload is not valid JSON") from exc
+    data = _decode(data, "solar-regions payload")
     if not isinstance(data, list) or not data:
         raise TelemetryUnavailable("solar-regions payload must be a non-empty array")
 
@@ -243,7 +249,10 @@ def _parse_time_tag(raw: Any) -> datetime:
         raise TelemetryUnavailable(f"unparseable time_tag: {raw!r}") from exc
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+    try:
+        return dt.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise TelemetryUnavailable("time_tag is outside UTC range") from exc
 
 
 def parse_noaa_f107_flux(data: Any) -> tuple[float, datetime]:
@@ -256,11 +265,7 @@ def parse_noaa_f107_flux(data: Any) -> tuple[float, datetime]:
     Returns the most recent ``(flux, observed_at)``; fails closed on empty/invalid
     data, a missing valid time_tag, or non-positive/non-finite flux.
     """
-    if isinstance(data, (str, bytes)):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("F10.7 payload is not valid JSON") from exc
+    data = _decode(data, "F10.7 payload")
     if not isinstance(data, list) or not data:
         raise TelemetryUnavailable("F10.7 payload is empty or not a list")
 
@@ -313,11 +318,7 @@ def telemetry_from_payload(
     missing or non-numeric; ``flux <= 0``; ``sunspots <= 0``; timestamp missing/
     malformed; or the reading is older than ``max_age_s`` (ISC-12..16, ISC-18).
     """
-    if isinstance(payload, (str, bytes)):
-        try:
-            payload = json.loads(payload)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("telemetry payload is not valid JSON") from exc
+    payload = _decode(payload, "telemetry payload")
     if not isinstance(payload, dict):
         raise TelemetryUnavailable(f"telemetry payload must be an object, got {type(payload).__name__}")
 
@@ -407,11 +408,7 @@ def parse_noaa_solar_wind(
     ``proton_temperature``. The present reading is chosen by the maximum parsed
     ``time_tag`` among active rows, never by array position.
     """
-    if isinstance(data, (str, bytes)):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("solar-wind payload is not valid JSON") from exc
+    data = _decode(data, "solar-wind payload")
     if not isinstance(data, list) or not data or not all(isinstance(row, dict) for row in data):
         raise TelemetryUnavailable("solar-wind payload must be a non-empty object array")
 
@@ -441,10 +438,13 @@ def _http_get(url: str, *, timeout: float) -> tuple[int, bytes]:
     try:
         with urllib.request.urlopen(url, timeout=timeout_value) as resp:
             status = getattr(resp, "status", None) or resp.getcode()
-            body = resp.read()
+            limit = 8 * 1024 * 1024
+            body = resp.read(limit + 1)
+            if len(body) > limit:
+                raise TelemetryUnavailable("telemetry exceeds 8 MiB")
     except urllib.error.HTTPError as exc:  # non-2xx
         raise TelemetryUnavailable(f"telemetry HTTP {exc.code} from {url}") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:  # connectivity drop
+    except (urllib.error.URLError, TimeoutError, OSError, HTTPException, OverflowError) as exc:  # connectivity drop
         raise TelemetryUnavailable(f"telemetry connection failed for {url}: {exc}") from exc
     if status != 200:
         raise TelemetryUnavailable(f"telemetry non-200 ({status}) from {url}")
@@ -497,11 +497,7 @@ def parse_noaa_plasma_series(
     contract as :func:`parse_noaa_solar_wind`, so the native parser and the Python
     source of truth make the same current-record decision.
     """
-    if isinstance(data, (str, bytes)):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("plasma series is not valid JSON") from exc
+    data = _decode(data, "plasma series")
     if not isinstance(data, list) or not data or not all(isinstance(row, dict) for row in data):
         raise TelemetryUnavailable("plasma series must be a non-empty object array")
     window = _validated_age_window(max_age_s)
@@ -533,11 +529,7 @@ def parse_noaa_xray_flux(data: Any, band: str = "0.1-0.8nm") -> list[float]:
     ``band`` (default the long 0.1-0.8 nm channel) and its positive flux values
     (W/m^2). Mirrors the native ``parse_xray_series``. Fail-closed.
     """
-    if isinstance(data, (str, bytes)):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("xray series is not valid JSON") from exc
+    data = _decode(data, "xray series")
     if not isinstance(data, list) or not data:
         raise TelemetryUnavailable("xray series is empty")
     out: list[float] = []
@@ -566,11 +558,7 @@ def parse_noaa_kp_index(data: Any) -> list[float]:
     falls outside ``[0.0, 12.0]`` (or is non-numeric) are skipped. Mirrors the
     native ``parse_kp_series``. Fail-closed on an empty/malformed feed.
     """
-    if isinstance(data, (str, bytes)):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as exc:
-            raise TelemetryUnavailable("kp series is not valid JSON") from exc
+    data = _decode(data, "kp series")
     if not isinstance(data, list) or not data:
         raise TelemetryUnavailable("kp series is empty")
     out: list[float] = []

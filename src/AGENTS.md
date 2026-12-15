@@ -23,6 +23,7 @@ uv build && uv run python scripts/package_smoke.py   # stdlib-only import check
 
 ```
 synthobs/
+synthobs_stream/  # stdlib I/O adapter for the stream CLI and packaged OBS Browser Sources
 ```
 
 ## Gotchas

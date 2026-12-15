@@ -4,8 +4,7 @@ Load [`synthobs_console.py`](../../plugin/synthobs/synthobs_console.py) through
 **Tools → Scripts → +** in OBS. The bridge imports the tested engine and uses
 `apply_command` for `/mode`, `/transducer`, `/swo`, and `/dashboard`.
 
-Enter the following in the console command field to preview the seven-layer
-Awareness dashboard plan.
+Enter the following in the console command field and click **Run command** to preview the seven-layer Awareness dashboard plan.
 
 ```text
 /dashboard plan --name=Awareness

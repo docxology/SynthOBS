@@ -19,7 +19,7 @@ checked by `../../../tests/test_plugin_artifacts.py` and
 ## Layout (verified by direct listing, 2026-08-29)
 
 ```
-fractisynth.c, fractisynth_dock.cpp, rtsw_parser.h, sha256.h, text8x8.h
+fractisynth.c, fractisynth_dock.cpp, rtsw_parser.h, sha256.h, telemetry_health.h, text8x8.h
 ```
 
 ## Gotchas

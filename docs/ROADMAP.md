@@ -7,6 +7,10 @@
 > (synthetic streams, not just a filter), and place **clickable on-screen
 > targets / menu destinations**.
 
+## Stream tools in the development tree
+
+[The solar-wind show](stream.md) adds five OBS Browser Sources and an offline FourCast example. The obspython bridge now runs commands on request. Native HUD, dock and provenance freshness are tracked separately from the last verified DSP values. OBS 32.1.2 captures describe the earlier release. A new native build alone does not establish host behavior.
+
 Status legend: ✅ shipped · 🚧 in progress · 📋 planned
 
 ## Phase A — Trippier + more informative visuals  ✅
@@ -96,7 +100,7 @@ Status legend: ✅ shipped · 🚧 in progress · 📋 planned
   a 0-width target) and the loupe inset clamped to the frame on wide aspects.
 - ✅ **Fail-closed fuzz harness** (`tests/test_fail_closed_fuzz.py`): one extensible
   battery sweeps every external-ingestion boundary with `NaN`/`±Inf`; adding a boundary
-  is one `Boundary(...)` entry. The current suite is 1226 passing / 94.53%.
+  is one `Boundary(...)` entry. The current suite is 1257 passing / 95.13%.
 
 ## Phase H — Formal + provenance verification scaffold  ✅
 - ✅ Lean invariant scaffold — `lean/SynthOBS/Invariants.lean` builds with Lake and

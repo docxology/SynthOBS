@@ -1,4 +1,4 @@
-"""SynthOBS / FractiSynth v1.618 — the tested Python engine.
+"""SynthOBS / FractiSynth v1.619 — the tested Python engine.
 
 This package is the verified source of truth for the SynthOBS console and the
 FractiSynth transducer: golden-ratio (EGS) layout geometry, the fail-closed Solar
@@ -111,7 +111,7 @@ from .verification import (
     score_roi_delta,
 )
 
-__version__ = "1.618.0"
+__version__ = "1.619.0"
 
 __all__ = [
     "__version__",

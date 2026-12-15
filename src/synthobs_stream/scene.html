@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SynthOBS · Solar wind</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#ffa143;--paper:#fcf6e9;--line:#c1b9aa88}
+body{margin:0;background:transparent;overflow:hidden;color:var(--paper);font-family:"Helvetica Neue",Arial,sans-serif}
+main{width:min(100vw,177.777778vh);aspect-ratio:16/9;container-type:inline-size;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#board{position:absolute;inset:0;background:#000 url(eclipse.png) 50% 37%/100% 100% no-repeat}
+header,footer,.title,.unit,.stats,#strip,.brand{display:flex;align-items:center}
+header,footer{position:absolute;left:3.3%;right:3.3%}
+.mono,footer,.label,time,.pill,.kicker{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-weight:400;text-transform:uppercase}
+header{height:10.7%;border-bottom:.075cqw solid var(--line);gap:2.05cqw}
+.brand{font-size:2.48cqw;letter-spacing:-.1cqw;font-weight:600;gap:.85cqw;color:white}
+#mark{width:5.2cqw;height:4.3cqw}
+.title{border-left:.09cqw solid #c1b9aa;height:2.4cqw;padding-left:2.05cqw;font-size:1.55cqw;letter-spacing:.37cqw}
+.pill{color:var(--accent);font-size:1.24cqw;letter-spacing:.12cqw;border:.1cqw solid currentColor;padding:.42cqw .96cqw;border-radius:2cqw;margin-left:auto;white-space:nowrap}
+.pill:before{content:"";display:inline-block;width:.75cqw;height:.75cqw;border-radius:50%;background:currentColor;margin-right:.7cqw}
+time{font-size:1.36cqw;letter-spacing:.065cqw;white-space:pre}
+article{position:absolute;left:4.25%;top:19%;width:39%}
+.kicker{font-size:2.15cqw;letter-spacing:.37cqw;color:var(--accent)}
+.unit{align-items:baseline;gap:1.35cqw;white-space:nowrap}
+#value{font-size:11.75cqw;font-weight:500;letter-spacing:-.74cqw;line-height:1.17;font-variant-numeric:tabular-nums}
+#suffix{font-size:3.45cqw;letter-spacing:-.16cqw}
+.stats{border-top:.08cqw solid var(--line);padding-top:1.9cqw;margin-top:1.1cqw}
+.stats>div{width:51%}
+.stats>div+div{border-left:.08cqw solid var(--line);padding-left:3.1cqw}
+.label{font-size:1.3cqw;letter-spacing:.16cqw;white-space:nowrap}
+strong{font-size:3.34cqw;font-weight:500;display:block;line-height:1.15;margin-top:.5cqw;white-space:nowrap}
+#dial{position:absolute;width:34%;height:auto;left:53.56%;top:12.1%;opacity:.94}
+#plot{position:absolute;left:2.6%;top:71%;width:94.8%;height:20%;overflow:visible}
+footer{bottom:3.2%;justify-content:space-between;font-size:1.1cqw;letter-spacing:.135cqw}
+#caption{color:#dfd8ce}
+#slate,#strip{display:none}
+.opening article,.standby article,.opening #plot,.standby #plot{display:none}
+.opening #slate,.standby #slate{display:block;position:absolute;left:4.2%;top:32%;width:47%}
+#slate h1{font-size:7.45cqw;font-weight:500;letter-spacing:-.45cqw;margin:1.2cqw 0;line-height:1.07}
+#slate p{font-size:2.05cqw;color:#e4dacf;line-height:1.45;margin-top:1.3cqw}
+.standby #slate h1{font-size:6.55cqw}
+.opening #board,.standby #board{background-position-y:bottom}
+.lower #board{display:none}
+.lower #strip{display:flex;position:absolute;left:4%;bottom:7%;height:6.1cqw;background:#090909f7;padding:0 2.1cqw;gap:1.8cqw;border-left:.32cqw solid var(--accent)}
+#strip .brand{font-size:2.1cqw}
+#strip .label{font-size:1.22cqw}
+#strip b{font-size:2.05cqw;font-weight:500}
+#strip time{font-size:1.1cqw}
+#strip .pill{font-size:1.08cqw}
+[data-state=hold] .pill{color:#ffb679;background:#271500}
+[data-state=current] .pill{color:#95efc3}
+</style>
+<main class="__VIEW__">
+<section id="board">
+<header>
+<div class="brand"><svg id="mark" viewBox="0 0 100 72" fill="none" stroke="currentColor">
+<circle cx="50" cy="36" r="21" stroke-width="2.7"/>
+<path d="M50 1v9m0 52v9M32 6l5 8m26 44 5 8M20 18l8 5m44 26 8 5M15 36h9m52 0h9M20 54l8-5m44-26 8-5M32 66l5-8m26-44 5-8" stroke-width="1.6"/>
+<ellipse cx="50" cy="36" rx="48" ry="9" transform="rotate(-19 50 36)" stroke-width="1.8"/>
+<circle cx="86" cy="18" r="3.2" fill="currentColor"/></svg>SynthOBS</div>
+<span class="title mono">Solar wind</span><span class="pill">Waiting</span><time>—</time></header>
+<svg id="dial" viewBox="-300 -300 600 600" aria-hidden="true"></svg>
+<article>
+<div id="measure" class="kicker">Proton speed</div>
+<div class="unit"><span id="value">—</span><span id="suffix">km/s</span></div>
+<div class="stats"><div><span class="label" id="metric">Gateway lock</span><strong id="secondary">—</strong></div>
+<div><span class="label">Phase bias</span><strong id="phase">—</strong></div></div>
+</article>
+<div id="slate"><span class="kicker">Space weather</span><h1>Solar wind</h1><p>From proton speed to phase</p></div>
+<svg id="plot" viewBox="0 0 1584 184" role="img" aria-label="Proton speed in kilometres per second by observation time in UTC"></svg>
+<footer><span id="caption">NOAA / SWPC</span><span id="folio">SynthOBS</span></footer>
+</section>
+<div id="strip"><span class="brand">SynthOBS</span><span class="label">Solar wind</span><b id="speed">—</b><span class="pill">Waiting</span><time>—</time></div>
+</main>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const view="__VIEW__", replay=__INITIAL__;
+const phased=view==="phase";
+const svg=(root,type,attrs,label)=>{
+  const child=document.createElementNS("http://www.w3.org/2000/svg",type);
+  for(const [key,value] of Object.entries(attrs)) child.setAttribute(key,value);
+  if(label) child.textContent=label;
+  root.append(child);
+  return child;
+};
+const dial=byId("dial");
+for(let i=0;i<60;i++){
+  svg(dial,"line",{x1:0,y1:-279,x2:0,y2:i%15===0?-250:i%5===0?-262:-271,
+      stroke:"#f8e8d4","stroke-width":i%15===0?2.4:1.2,transform:"rotate("+i*6+")"});
+}
+const pointer=svg(dial,"circle",{cx:0,cy:-279,r:6,fill:"#ffa143",visibility:"hidden"});
+const formatTime=stamp=>new Date(stamp*1000).toISOString().slice(11,16);
+const describe=stamp=>{
+  const t=new Date(stamp);
+  return t.toUTCString().slice(5,16).toUpperCase()+"  "+t.toISOString().slice(11,16)+" UTC";
+};
+function chart(series){
+  const plot=byId("plot");
+  plot.replaceChildren();
+  const end=series.at(-1)[0],start=end-3600;
+  const xs=t=>66+1490*(t-start)/3600;
+  const values=series.map(pair=>pair[1]);
+  const low=Math.min(...values),high=Math.max(...values);
+  const step=Math.max(1,Math.ceil((high-low)*.6));
+  const center=Math.round((low+high)/2);
+  const ys=n=>73-62*(n-center)/step;
+  const label=(x,y,t,align="middle")=>svg(plot,"text",{x,y,fill:"#ddd8d3",
+      "font-size":20,"font-family":"Menlo,monospace","text-anchor":align},t);
+  for(const n of [center+step,center,center-step]){
+    label(53,ys(n)+6,String(n),"end");
+    svg(plot,"line",{x1:66,x2:1556,y1:ys(n),y2:ys(n),stroke:"#c9baa8","stroke-opacity":.48,"stroke-dasharray":"2 4"});
+  }
+  for(let i=0;i<7;i++){
+    const t=start+600*i,x=xs(t);
+    svg(plot,"line",{x1:x,x2:x,y1:143,y2:151,stroke:"#bcae98"});
+    label(x,177,formatTime(t));
+  }
+  let d="",previous;
+  for(const [t,n] of series){
+    d+=(!previous||t-previous>90?"M":"L")+xs(t)+" "+ys(n);
+    previous=t;
+    svg(plot,"circle",{cx:xs(t),cy:ys(n),r:t===end?5.6:2.6,fill:"#ffac58"});
+  }
+  svg(plot,"path",{d,fill:"none",stroke:"#ff972e","stroke-width":2.7,"stroke-linejoin":"round"});
+}
+function status(state){
+  document.querySelector("main").dataset.state=state;
+  for(const pill of document.querySelectorAll(".pill"))pill.textContent=state;
+}
+function draw(data){
+  status(data.status);
+  if(!data.observed)return;
+  for(const stamp of document.querySelectorAll("time")){
+    stamp.textContent=describe(data.observed);
+    stamp.dateTime=data.observed;
+  }
+  const speed=data.speed.toFixed(1),lock=data.lock.toFixed(3);
+  byId("speed").textContent=speed+" km/s";
+  byId("value").textContent=phased?lock:speed;
+  byId("value").style.fontSize=!phased&&speed.length>5?"9.55cqw":"";
+  byId("secondary").textContent=phased?speed+" km/s":lock;
+  byId("phase").textContent=data.phase.toFixed(2)+" rad";
+  pointer.setAttribute("visibility","visible");
+  pointer.setAttribute("transform","rotate("+data.phase*180/Math.PI+")");
+  if(!["opening","standby","lower"].includes(view)) chart(data.series);
+  byId("caption").textContent=phased?"SynthOBS model   ·   Speed trace in km/s":
+    "NOAA / SWPC   ·   1 minute samples";
+}
+if(phased){
+  byId("measure").textContent="Gateway lock";
+  byId("suffix").textContent="";
+  byId("metric").textContent="Speed";
+  byId("secondary").style.fontSize="2.65cqw";
+}
+byId("folio").textContent=({wind:"SynthOBS   /   01",phase:"SynthOBS   /   02",opening:"SynthOBS   /   Observatory"})[view]||"SynthOBS";
+if(view==="standby"){
+  document.querySelector("#slate .kicker").textContent="SynthOBS";
+  document.querySelector("h1").textContent="Stand by";
+  document.querySelector("#slate p").textContent="Checking the next signal";
+  byId("caption").textContent="Solar wind";
+  status("standby");
+}else if(replay) draw(replay);
+else{
+  let last=null,expiry;
+  const hold=()=>status(last?"hold":"waiting");
+  async function refresh(){
+    const start=performance.now(),controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),4200);
+    try{
+      const response=await fetch("/state.json",{cache:"no-store",signal:controller.signal,redirect:"error"});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      const remaining=Math.min(12000,data.expiresIn*1000)-(performance.now()-start);
+      if(!["hold","current"].includes(data.status)||!data.observed||!data.series?.length||
+         ![data.speed,data.lock,data.phase,data.expiresIn].every(Number.isFinite)||
+         (last && data.observed<last)) throw Error();
+      if(data.status==="current"&&remaining<=0)data.status="hold";
+      draw(data);last=data.observed;
+      clearTimeout(expiry);
+      if(data.status==="current")expiry=setTimeout(hold,remaining);
+    }catch{hold();}
+    finally{clearTimeout(timer);setTimeout(refresh,5000);}
+  }
+  document.addEventListener("visibilitychange",hold);
+  refresh();
+}
+</script>
+</html>

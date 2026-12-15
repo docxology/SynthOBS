@@ -111,7 +111,7 @@ uv build
 uv run python scripts/package_smoke.py
 ```
 
-The expected current baseline is **1226 collected tests** and **94.53% coverage**
+The expected current baseline is **1257 collected tests** and **95.13% coverage**
 on `src/synthobs`. Figure generation must validate the versioned live evidence
 manifest before writing the analytical and live-capture figures.
 
@@ -148,11 +148,11 @@ load, compositor content, audio reactivity, provenance extraction, and engine-le
 interaction resolution. Actual OBS click transport, headless OBS CI, cross-platform
 coverage, and per-filter/per-feed visual captures remain scoped in [`TODO.md`](TODO.md).
 
-## Release decision
+## Historical v1.618.0 release decision
 
 **Public v1 is affirmative.** All gates above are satisfied: the repository is
 public, `v1.618.0` is tagged and released with the regenerated PDF/HTML and
-built package attached, the clean-clone preflight passes (1226 tests,
+built package attached, the release preflight passed (1226 tests,
 94.53% coverage), and concept DOI `10.5281/zenodo.21418687` (version DOI
 `10.5281/zenodo.21418901`) archives the exact tagged source and artifacts,
 with the DOI printed on the manuscript's own cover page. Remaining scope (`SYNTHOBS-OBS-CI`,

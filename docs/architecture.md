@@ -6,7 +6,7 @@ implements native counterparts at the OBS boundary, and the obspython script is 
 bridge. The adapters are checked against the engine; they do not duplicate every
 Python operation that has no OBS-bound equivalent.
 
-Three-layer SynthOBS architecture and evidence path. The upper constant surface feeds the tested Python engine, native libobs adapter, and obspython bridge; the adapters converge in the live OBS runtime. The figure reports the current 1226-test, 94.53%-coverage baseline and OBS target so the diagram separates source authority from integration evidence. The [documented figure build](rendering.md#generate-and-check-the-evidence) writes `output/figures/architecture_layers.png`.
+Three-layer SynthOBS architecture and evidence path. The upper constant surface feeds the tested Python engine, native libobs adapter, and obspython bridge; the adapters converge in the live OBS runtime. The figure reports the current 1257-test, 95.13%-coverage baseline and OBS target so the diagram separates source authority from integration evidence. The [documented figure build](rendering.md#generate-and-check-the-evidence) writes `output/figures/architecture_layers.png`.
 
 ## Layer 1 — the Python engine (`src/synthobs/`)
 
@@ -69,8 +69,8 @@ This layer is verified to load in **OBS 32.1.2**. Details and the live load log 
 
 A standard OBS Python script. It guards its `import obspython` so it remains importable
 (and testable) outside OBS, and it drives the **real Python engine** via
-`apply_command`, mapping operator actions (mode switches, transducer binds, SWO
-calibration) onto the engine's typed command grammar. This keeps the scriptable
+`apply_command`, mapping local mode changes, binding validation and manual
+calibration onto the engine's typed command grammar. This keeps the scriptable
 control surface honest: it cannot do anything the tested engine cannot do.
 
 ## The single-source-of-truth invariant
