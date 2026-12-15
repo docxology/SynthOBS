@@ -66,6 +66,7 @@ def run_smoke(wheel: Path) -> dict[str, object]:
             "from synthobs_stream.__main__ import ASSETS, page\n"
             "assert b'416.7' in page('wind', replay=True)\n"
             "assert b'416.7' not in page('wind', replay=False)\n"
+            "assert b'NOAA SWPC' in page('closing', replay=False)\n"
             "assert ASSETS.joinpath('eclipse.png').is_file()\n"
             "assert synthobs.PHI > 1.6\n"
             "assert callable(synthobs.parse_noaa_plasma_series)\n"
