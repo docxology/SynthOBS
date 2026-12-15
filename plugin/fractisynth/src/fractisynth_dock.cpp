@@ -4,8 +4,8 @@
  *
  * A moc-free QWidget (overrides only paintEvent + timerEvent — no signals/slots, so
  * no moc step) that paints the live transducer state read from the mutex-guarded C
- * accessor fractisynth_get_state(): a gateway lock-ring gauge plus a numeric readout
- * of the SWO phase vector, F10.7 flux, active sunspots, solar wind, lock strength,
+ * accessor fractisynth_read_snapshot(): a gateway lock-ring gauge plus a numeric readout
+ * of the SWO phase vector, F10.7 flux, active regions, solar wind, lock strength,
  * phase bias, the holographic interference verdict, and the gateway key K_EGS.
  *
  * The dock is compiled ONLY against a Qt whose major.minor matches OBS's bundled
@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <stdint.h>
 
 extern "C" {
 #include <obs-module.h>
@@ -51,7 +52,7 @@ struct fractisynth_dock_state {
 	int gateway_locked;
 	int audio_active;
 };
-void fractisynth_get_state(struct fractisynth_dock_state *out);
+bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acquired);
 int fractisynth_get_console_theme(void);
 int fractisynth_get_series(int metric, float *out, int max); /* 0 wind,1 dens,2 temp,3 X-ray,4 Kp */
 }
@@ -112,6 +113,8 @@ protected:
 	int m_hover = -1;      /* hovered button index */
 	QRectF m_btn[6];       /* button hit-rects, laid out in paintEvent */
 	fractisynth_dock_state m_cached{};
+	float m_wind[256]{};
+	int m_wind_count = 0;
 	bool m_have_cached = false;
 
 	void timerEvent(QTimerEvent *) override { update(); }
@@ -268,10 +271,12 @@ protected:
 	void paintEvent(QPaintEvent *) override
 	{
 		fractisynth_dock_state st;
+		bool current = false;
 		if (m_freeze && m_have_cached) {
 			st = m_cached; /* hold the snapshot */
 		} else {
-			fractisynth_get_state(&st);
+			current = fractisynth_read_snapshot(&st, nullptr);
+			m_wind_count = fractisynth_get_series(0, m_wind, 256);
 			m_cached = st;
 			m_have_cached = true;
 		}
@@ -302,16 +307,17 @@ protected:
 		p.setFont(body);
 
 		/* ---- live/validated status line ---- */
-		bool live = st.swo_calibrated && st.gateway_locked;
+		bool live = !m_freeze && current;
 		QColor dotc = live ? pal.robin : (st.swo_calibrated || st.gateway_locked ? pal.marigold : pal.h_alpha);
 		p.setPen(Qt::NoPen);
 		p.setBrush(dotc);
 		p.drawEllipse(QPointF(16, 36), 4, 4);
 		p.setPen(dotc);
 		p.drawText(QRectF(26, 28, w - 38, 16), Qt::AlignLeft | Qt::AlignVCenter,
-			   live ? fs("LIVE \xc2\xb7 NOAA SWPC verified")
+			   m_freeze ? fs("HOLD - frozen snapshot")
+			   : live ? fs("LIVE \xc2\xb7 NOAA SWPC verified")
 				: st.swo_calibrated || st.gateway_locked
-					  ? fs("partial \xc2\xb7 acquiring")
+					  ? fs("HOLD - partial or stale")
 					  : fs("acquiring telemetry\xe2\x80\xa6"));
 
 		/* ---- lock-ring gauge ---- */
@@ -342,7 +348,7 @@ protected:
 			    st.swo_calibrated ? pal.marigold : pal.h_alpha, pal);
 			row(p, y, w, fs("F10.7 flux (sfu)"),
 			    st.swo_calibrated ? num(st.flux) : fs("\xe2\x80\x94"), pal.linen, pal);
-			row(p, y, w, fs("active sunspots"),
+			row(p, y, w, fs("active regions"),
 			    st.swo_calibrated ? fs("%d", st.sunspots) : fs("\xe2\x80\x94"), pal.linen, pal);
 			row(p, y, w, fs("solar wind (km/s)"),
 			    st.gateway_locked ? num(st.solar_wind_kms) : fs("\xe2\x80\x94 hold"), pal.linen, pal);
@@ -356,18 +362,18 @@ protected:
 			    st.audio_active ? audio_pair : fs("\xe2\x80\x94"), st.audio_active ? pal.marigold : pal.bone, pal);
 			row(p, y, w, fs("audio reactivity"),
 			    st.audio_active ? num(audio) : fs("\xe2\x80\x94"), st.audio_active ? pal.marigold : pal.bone, pal);
-			/* live realtime solar-wind graph (real NOAA 2 h series) */
+			/* Include the independent series in the frozen view. */
 			y += 8;
 			double gx = 12, gw = w - 24;
 			double gyt = y, ght = height() - 38 - gyt - 6;
 			if (ght > 28) {
 				p.setPen(pal.bone);
 				p.drawText(QRectF(gx, gyt, gw, 12), Qt::AlignLeft,
-					   fs("solar wind \xc2\xb7 NOAA 2h"));
+					   fs("solar wind \xc2\xb7 NOAA history"));
 				double gby = gyt + 14, gbh = ght - 14;
 				p.fillRect(QRectF(gx, gby, gw, gbh), QColor(14, 14, 11));
-				float s[256];
-				int n = fractisynth_get_series(0, s, 256);
+				const float *s = m_wind;
+				int n = m_wind_count;
 				if (n >= 2) {
 					float mn = s[0], mx = s[0];
 					for (int i = 1; i < n; ++i) {
@@ -395,7 +401,7 @@ protected:
 			}
 		} else if (m_mode == 1) { /* Compact — the essentials */
 			QString flux_value = st.swo_calibrated ? num(st.flux) : fs("");
-			row(p, y, w, fs("flux / spots"),
+			row(p, y, w, fs("flux / regions"),
 			    st.swo_calibrated ? fs("%s / %d", flux_value.toUtf8().constData(), st.sunspots) : fs("\xe2\x80\x94"),
 			    pal.linen, pal);
 			row(p, y, w, fs("solar wind"),

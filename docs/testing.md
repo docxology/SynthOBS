@@ -30,7 +30,7 @@ uv sync --locked --extra dev --python 3.15
 uv run python -m pytest tests/ -q
 ```
 
-The suite collects **1226 tests**. A clean offline run reached **94.53 %
+The suite collects **1257 tests**. A clean offline run reached **95.13 %
 branch coverage** (≥ 90 % gate). It skips the full native source syntax probe
 when the matching OBS SDK headers are unavailable. The portable C parser
 parity harness runs independently of those headers.
@@ -49,7 +49,7 @@ the one annotated in that file's own test bodies where an ISC range applies.
 
 The **Tests** column is the *collected* count (parametrized cases expand — e.g.
 `test_constants_and_layout.py` fans geometry invariants across the φ grid into 742
-cases), so the column sums to the full 1226-test suite.
+cases), so the column sums to the full 1257-test suite.
 
 | File                                     | Tests | ISCs         | Covers                                                                                                  |
 | ---------------------------------------- | ----: | ------------ | ------------------------------------------------------------------------------------------------------- |
@@ -73,7 +73,10 @@ cases), so the column sums to the full 1226-test suite.
 | `tests/test_lean_invariants.py`          |     3 | —            | Lean scaffold has no `sorry` / custom `axiom`, `lake build` passes when Lake is available, and the Lean φ/K_EGS literals are bound to the Python constants |
 | `tests/test_obs_scenario_probe.py`       |     4 | —            | live scenario manifest schema, skip semantics, and `--require-live` exit behavior                       |
 | `tests/test_verification.py`             |    11 | —            | audio-meter ROI delta oracle, live-gate result validation, and fail-closed `ValueError` guards (bad metrics, dims, channels, ROI) — 100% of `verification.py` |
-| **Total**                                | **1226** |          |                                                                                                         |
+| `tests/test_broadcast.py` | 24 | — | replay, watchdog, numerical boundaries, local export and HTTP |
+| `tests/test_bridge_operations.py` | 5 | — | explicit execution, ownership and command scope |
+| `tests/test_native_freshness.py` | 2 | — | compiled poll retention, expiry and display checks |
+| **Total**                                | **1257** |          |                                                                                                         |
 
 Every test uses real data, real computation, and real HTTP responses. The patterns:
 

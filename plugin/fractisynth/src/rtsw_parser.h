@@ -183,7 +183,8 @@ static int synthobs_json_bool_field_is_false(const char *obj, const char *oend,
 	return strncmp(p, "false", 5) == 0;
 }
 
-static float synthobs_extract_rtsw_wind_speed(const char *json, double max_age_seconds)
+static float synthobs_extract_rtsw_wind_observation(const char *json, double max_age_seconds,
+						    double *observed_at)
 {
 	if (!json || !isfinite(max_age_seconds) || max_age_seconds < 0.0)
 		return -1.0f;
@@ -213,7 +214,14 @@ static float synthobs_extract_rtsw_wind_speed(const char *json, double max_age_s
 	}
 	if (!have_latest || !synthobs_observation_is_fresh(latest_time, max_age_seconds))
 		return -1.0f;
+	if (observed_at && latest_speed > 0.0f)
+		*observed_at = latest_time;
 	return latest_speed;
+}
+
+static inline float synthobs_extract_rtsw_wind_speed(const char *json, double max_age_seconds)
+{
+	return synthobs_extract_rtsw_wind_observation(json, max_age_seconds, NULL);
 }
 
 static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, float *speed,

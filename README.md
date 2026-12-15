@@ -1,4 +1,4 @@
-# SynthOBS & FractiSynth (v1.618)
+# SynthOBS & FractiSynth (v1.619)
 
 <p align="center">
   <a href="https://github.com/docxology/SynthOBS/actions/workflows/verify.yml"><img alt="verify.yml workflow status on main" src="https://github.com/docxology/SynthOBS/actions/workflows/verify.yml/badge.svg?branch=main"></a>
@@ -33,6 +33,8 @@ obspython script imports the engine.
 Start with the [documentation index](docs/README.md), the
 [OBS installation guide](docs/build-and-install.md), or the
 [offline manuscript build](docs/rendering.md).
+
+[Stream a measured hour of solar wind with FourCast](docs/stream.md) using the new Python Browser Sources. The source tree targets 1.619.0. The archived release and its OBS evidence remain versioned separately.
 
 ## Public v1 distribution
 
@@ -96,6 +98,18 @@ flowchart LR
     n_swo --> n_gateway
 ```
 
+## Put solar wind on a stream
+
+Build a local OBS Browser Source with the Python standard library. The five views include a title, a speed trace, modeled phase and lock, a transparent lower third and a standby slate.
+
+```sh
+uv run --locked synthobs-stream --export solar-show
+```
+
+Open `solar-show/wind.html` to rehearse a recorded hour. For current data run `uv run --locked synthobs-stream --live` and open `http://127.0.0.1:8766/wind`. The service reads NOAA once a minute. OBS credentials and the native plugin are optional for the rest of the project and unused by these pages.
+
+[Follow the 18-minute FourCast show](docs/stream.md) · [FourCast project](https://github.com/docxology/fourcast)
+
 ## Test
 
 ```bash
@@ -104,7 +118,7 @@ uv run --no-sync python scripts/generate_figures.py
 uv run --no-sync python -m pytest tests/ --cov=synthobs --cov-fail-under=90
 ```
 
-A retained verification run recorded 1,226 tests and 94.53% coverage.
+A retained verification run recorded 1,257 tests and 95.13% coverage.
 The suite uses numerical fixtures and local HTTP tests. See the
 [documentation index](docs/README.md) for the separate native OBS evidence
 and [offline manuscript build](docs/rendering.md).

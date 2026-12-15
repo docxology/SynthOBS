@@ -21,8 +21,8 @@ from synthobs.scholarship import validate_scholarship_ledger
 from synthobs.verification import score_audio_meter_delta
 
 ROOT = Path(__file__).resolve().parents[1]
-CURRENT_TEST_COUNT = "1226"
-CURRENT_COVERAGE = "94.53"
+CURRENT_TEST_COUNT = "1257"
+CURRENT_COVERAGE = "95.13"
 
 
 def test_engine_is_stdlib_only() -> None:
@@ -33,9 +33,9 @@ def test_engine_is_stdlib_only() -> None:
     # into src/synthobs and breaking a clean base install. This AST scan does.
     engine = ROOT / "src" / "synthobs"
     stdlib = set(sys.stdlib_module_names)
-    allowed = stdlib | {"synthobs"}
+    allowed = stdlib | {"synthobs", "synthobs_stream"}
     offenders: list[tuple[str, str]] = []
-    for py in sorted(engine.glob("*.py")):
+    for py in sorted(engine.parent.glob("synthobs*/*.py")):
         tree = ast.parse(py.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

@@ -119,8 +119,7 @@ standard OBS Python script that drives the **real tested engine**. Load it via
 **Tools → Scripts → +** and select the file. (OBS must have Python configured under
 **Tools → Scripts → Python Settings**.)
 
-The script exposes a single command field that runs the [command grammar](command-grammar.md)
-through `apply_command(line)`:
+Enter a line and click **Run command** once. Edits, settings refreshes and script loads only update the draft. The deck buttons and `/mode` change the local engine. FourCast or the OBS operator owns Preview and Program. The [command grammar](command-grammar.md) includes these examples.
 
 ```
 /mode --observatory
@@ -137,7 +136,7 @@ an `ERROR …` string on a bad command (never a crash):
 
 ```python
 apply_command("/mode --observatory")
-# → "mode → observatory"
+# → "Local mode → observatory"
 apply_command("/swo calibrate --flux=130 --spots=3")
 # → "... phase_vector=..."
 apply_command("/warp --core")
@@ -146,10 +145,9 @@ apply_command("/warp --core")
 
 `/dashboard plan --name=Awareness` returns a deterministic seven-layer plan: a full
 Wavefield background, a Telemetry HUD, and Solar Graph layers for wind speed, density,
-temperature, X-ray flux, and Kp. `/dashboard build --name=Awareness` returns the same
-dry-run summary outside OBS; inside OBS it creates the `fractisynth_console` sources,
-sets feed/metric values, positions them from normalized bounds, and registers
-next/previous layer hotkeys.
+temperature, X-ray flux, and Kp. Use **Run command** with `/dashboard build --name=Awareness` only in OBS with the native source installed, idle outputs and fresh scene and input names. The build refuses collisions. Assign the previous and next layer hotkeys after building. Cycling resolves the latest dashboard by identity and changes visibility in that scene, including on Program if that scene is active. Position zero restores all layers. Rehearse off-air. Reloading the script clears its dashboard association.
+
+`/swo calibrate` updates the Python engine only. `/transducer bind` validates the requested ratio and source label. Add real filters in OBS. For Browser Sources and the FourCast rehearsal see [Solar wind](stream.md).
 
 ### Why it's safe to run outside OBS too
 

@@ -21,12 +21,12 @@ claims:
     artifact_path: src/synthobs/constants.py
   - claim_id: collected-test-baseline
     kind: number
-    value: 1226
+    value: 1257
     source: CURRENT_TEST_COUNT, verified against actual pytest collection
     artifact_path: tests/test_docs_contracts.py
   - claim_id: branch-coverage-baseline
     kind: number
-    value: "94.53%"
+    value: "95.13%"
     source: CURRENT_COVERAGE for the Python engine
     artifact_path: tests/test_docs_contracts.py
   - claim_id: retained-obs-canvas-width

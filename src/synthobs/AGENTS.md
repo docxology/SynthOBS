@@ -9,7 +9,7 @@ Python package `synthobs`.
 ## Layout (verified by direct listing, 2026-08-29)
 
 ```
-README.md, __init__.py, artifacts.py, commands.py, console.py, constants.py, dsp.py, engine.py, gateway.py, history.py, interaction.py, interference.py, layers.py, layout.py, provenance.py, scholarship.py, swo.py, telemetry.py, verification.py
+README.md, __init__.py, artifacts.py, broadcast.py, commands.py, console.py, constants.py, dsp.py, engine.py, gateway.py, history.py, interaction.py, interference.py, layers.py, layout.py, provenance.py, scholarship.py, swo.py, telemetry.py, verification.py
 ```
 
 ## Gotchas

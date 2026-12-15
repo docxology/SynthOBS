@@ -73,7 +73,7 @@ def gateway_filter(
     try:
         valid_wind = math.isfinite(solar_wind_kms) and solar_wind_kms > 0.0
         valid_reader = math.isfinite(reader_wavelength_nm) and reader_wavelength_nm > 0.0
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         valid_wind = valid_reader = False
     if not valid_wind:
         raise ValueError(f"solar_wind_kms must be positive and finite, got {solar_wind_kms}")
