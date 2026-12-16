@@ -177,6 +177,17 @@ def test_native_rtsw_parser_matches_python_current_and_rejected_rows(tmp_path: P
     assert [float(native[2]), float(native[3])] == pytest.approx(density)
     assert [float(native[4]), float(native[5])] == pytest.approx(speed)
 
+    # Only an explicit JSON true may drive the on-air data path.
+    for flag in (None, "true", 1, False):
+        rejected = run([{**feed[2], "active": flag}])
+        assert float(rejected[0]) == -1 and int(rejected[1]) == 0
+    assert float(run([{k: v for k, v in feed[2].items() if k != "active"}])[0]) == -1
+    assert float(run([feed[2], {**feed[2], "proton_speed": 401.0}])[0]) == -1
+    assert float(run([feed[2], feed[2]])[0]) == 480
+    assert float(run([{**feed[2], "proton_speed": "390junk"}])[0]) == -1
+    for truncated in (json.dumps(feed)[:-1], json.dumps(feed)[:-1] + ',{"active":true]'):
+        output = subprocess.check_output([str(binary), "3600", truncated], text=True)
+        assert float(output.split()[0]) == -1 and int(output.split()[1]) == 0
     stale = [{**feed[2], "time_tag": stamp(now - timedelta(hours=2))}]
     future = [{**feed[2], "time_tag": stamp(now + timedelta(hours=2))}]
     for rejected in (stale, future):

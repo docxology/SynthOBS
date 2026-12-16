@@ -1,5 +1,5 @@
 /*
- * FractiSynth — the native transducer core for SynthOBS (v1.619).
+ * FractiSynth — the native transducer core for SynthOBS (v1.619.1).
  *
  * A libobs plugin exposing three filters and an interactive console source bound
  * natively to El Gran Sol's Fractal
@@ -73,8 +73,12 @@ OBS_MODULE_USE_DEFAULT_LOCALE("fractisynth", "en-US")
 #define NOAA_XRAY_URL "https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"
 #define NOAA_KP_URL "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json"
 #define TELEMETRY_POLL_SECONDS 60
-#define POLL_TIMEOUT_SECONDS (2 * TELEMETRY_POLL_SECONDS)
-#define TELEMETRY_MAX_AGE_SECONDS (3 * 60 * 60)
+/* A minute plasma feed and three daily Penticton readings run on
+ * different clocks. Never use the chart horizon to certify current wind. */
+#define POLL_TIMEOUT_SECONDS 90
+#define WIND_MAX_AGE_SECONDS (10 * 60)
+#define FLUX_MAX_AGE_SECONDS (24 * 60 * 60)
+#define PLASMA_HISTORY_SECONDS (3 * 60 * 60)
 #define REGIONS_MAX_AGE_SECONDS (3 * 24 * 60 * 60)
 #define M_TWO_PI 6.28318530717958647692f
 #define FCV_FEED_COUNT 7
@@ -104,9 +108,11 @@ typedef struct fractisynth_swo {
 	float lock_strength;        /* |cos(wind phase bias)| ∈ [0,1]      */
 	float wind_phase;           /* gateway phase bias (radians)        */
 	bool gateway_locked;        /* false until first valid wind lock   */
+	double flux_at, regions_at, wind_at; /* UTC observations, retained with their values */
+	struct synthobs_poll wind_poll;
 } fractisynth_swo_t;
 
-static fractisynth_swo_t g_swo = {0.0f, 0, 1.0f, false, 0.0f, 0.0f, 0.0f, false};
+static fractisynth_swo_t g_swo = {.system_phase_vector = 1.0f};
 static struct synthobs_poll g_primary_poll;
 static pthread_mutex_t g_swo_mutex = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int g_console_theme = 0; /* exported to the Qt dock; default Observatory */
@@ -280,17 +286,25 @@ static struct synthobs_poll update_primary_poll(fractisynth_swo_t *swo, float fl
 	fractisynth_swo_t next = *swo;
 	/* Time can cross an observation deadline during another blocking fetch. */
 	bool amplitude = utc > 0 && isfinite(flux_at) && isfinite(regions_at) &&
-			 flux_at <= utc && regions_at <= utc &&
-			 utc - flux_at <= TELEMETRY_MAX_AGE_SECONDS &&
-			 utc - regions_at <= REGIONS_MAX_AGE_SECONDS &&
+			 flux_at > 0 && regions_at > 0 && flux_at <= utc && regions_at <= utc &&
+			 flux_at >= swo->flux_at && regions_at >= swo->regions_at &&
+			 utc - flux_at < FLUX_MAX_AGE_SECONDS &&
+			 utc - regions_at < REGIONS_MAX_AGE_SECONDS &&
 			 synchronize_swo_calibration(&next, flux, spots);
-	if (amplitude)
+	if (amplitude) {
+		next.flux_at = flux_at;
+		next.regions_at = regions_at;
 		*swo = next;
-	bool gateway = utc > 0 && isfinite(wind_at) && wind_at <= utc &&
-		       utc - wind_at <= TELEMETRY_MAX_AGE_SECONDS &&
-		       synchronize_gateway_lock(swo, wind);
-	double deadline = fmin(fmin(flux_at, wind_at) + TELEMETRY_MAX_AGE_SECONDS,
-			       regions_at + REGIONS_MAX_AGE_SECONDS);
+	}
+	bool gateway = utc > 0 && isfinite(wind_at) && wind_at > 0 && wind_at <= utc &&
+		       wind_at >= swo->wind_at && utc - wind_at < WIND_MAX_AGE_SECONDS &&
+		       wind >= 0.1f && wind < 10000.0f && synchronize_gateway_lock(swo, wind);
+	if (gateway)
+		swo->wind_at = wind_at;
+	double wind_deadline = wind_at + WIND_MAX_AGE_SECONDS;
+	swo->wind_poll = synthobs_poll_result(gateway, now_ns, utc, wind_deadline);
+	double deadline = fmin(wind_deadline, fmin(flux_at + FLUX_MAX_AGE_SECONDS,
+						 regions_at + REGIONS_MAX_AGE_SECONDS));
 	return synthobs_poll_result(amplitude && gateway, now_ns, utc, deadline);
 }
 
@@ -456,7 +470,7 @@ static char *telemetry_http_get(const char *url)
 	 * (also threaded) — see telemetry_thread_stop. */
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-	curl_easy_setopt(curl, CURLOPT_USERAGENT, "FractiSynth/1.619");
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, "FractiSynth/1.619.1");
 	/* Abort a hung transfer as soon as shutdown is requested. */
 	curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_abort_cb);
@@ -477,7 +491,7 @@ static char *telemetry_http_get(const char *url)
 
 static float extract_last_flux(const char *json, double *observed)
 {
-	if (!json)
+	if (!synthobs_record_array(json))
 		return -1.0f;
 	float latest_flux = -1.0f;
 	double latest = -1.0;
@@ -492,7 +506,7 @@ static float extract_last_flux(const char *json, double *observed)
 		    synthobs_parse_timestamp(time_tag, &utc) && utc > latest) {
 			float flux;
 			latest = utc;
-			latest_flux = synthobs_timestamp_is_fresh(time_tag, TELEMETRY_MAX_AGE_SECONDS) &&
+			latest_flux = synthobs_timestamp_is_fresh(time_tag, FLUX_MAX_AGE_SECONDS) &&
 					      synthobs_json_number_field(p, oend, "flux", &flux) && flux > 0.0f
 					      ? flux : -1.0f;
 		}
@@ -528,7 +542,7 @@ static int read_observed_date(const char *p, char *out)
  */
 static int extract_active_region_count(const char *json, double *observed)
 {
-	if (!json)
+	if (!synthobs_record_array(json))
 		return -1;
 
 	/* pass 1: find the maximum observed_date (ISO dates sort lexicographically) */
@@ -564,13 +578,13 @@ static int extract_active_region_count(const char *json, double *observed)
  */
 static float extract_last_wind_speed(const char *json, double *observed)
 {
-	return synthobs_extract_rtsw_wind_observation(json, TELEMETRY_MAX_AGE_SECONDS, observed);
+	return synthobs_extract_rtsw_wind_observation(json, WIND_MAX_AGE_SECONDS, observed);
 }
 
 static int parse_rtsw_plasma_series(const char *json, float *density, float *speed, float *temp, int max)
 {
 	return synthobs_parse_rtsw_plasma_series(json, density, speed, temp, max,
-							TELEMETRY_MAX_AGE_SECONDS);
+							PLASMA_HISTORY_SECONDS);
 }
 
 static int parse_plasma_series(const char *json, float *density, float *speed, float *temp, int max)
@@ -653,6 +667,7 @@ static void *telemetry_thread_fn(void *arg)
 	UNUSED_PARAMETER(arg);
 
 	while (atomic_load(&g_telemetry_run)) {
+		const uint64_t started_ns = os_gettime_ns();
 		double flux_at = 0, regions_at = 0, wind_at = 0;
 		char *flux_json = telemetry_http_get(NOAA_F107_URL);
 		float flux = extract_last_flux(flux_json, &flux_at);
@@ -679,15 +694,17 @@ static void *telemetry_thread_fn(void *arg)
 		g_primary_poll = update_primary_poll(&g_swo, flux, spots, wind, flux_at, regions_at,
 						     wind_at, os_gettime_ns(), time(NULL));
 		bool complete = g_primary_poll.received_utc > 0;
+		bool wind_ok = g_swo.wind_poll.received_utc > 0;
 		pthread_mutex_unlock(&g_swo_mutex);
 		if (complete)
-			blog(LOG_INFO, "[fractisynth] SWO phase=%.4f wind=%.1f km/s",
-			     swo_phase_vector(), wind);
+			blog(LOG_INFO, "[fractisynth] SWO phase=%.4f wind=%.1f km/s wind_utc=%.0f flux_utc=%.0f regions_utc=%.0f",
+			     swo_phase_vector(), wind, wind_at, flux_at, regions_at);
 		else
-			blog(LOG_WARNING, "[fractisynth] telemetry incomplete, holding unavailable channels");
+			blog(LOG_WARNING, "[fractisynth] HOLD flux=%.1f regions=%d wind=%s, observed UTC seconds %.0f/%.0f/%.0f",
+			     flux, spots, wind_ok ? "current" : "held", flux_at, regions_at, wind_at);
 
 		/* Store the FULL plasma series for the realtime solar-data graphs. */
-		if (wind_json) {
+		if (wind_json && wind_ok) {
 			static float dens[SERIES_MAX], spd[SERIES_MAX], tmp[SERIES_MAX];
 			int sn = parse_plasma_series(wind_json, dens, spd, tmp, SERIES_MAX);
 			if (sn > 1) {
@@ -723,8 +740,11 @@ static void *telemetry_thread_fn(void *arg)
 		bfree(spot_json);
 		bfree(wind_json);
 
-		for (int i = 0; i < TELEMETRY_POLL_SECONDS && atomic_load(&g_telemetry_run); i++)
-			os_sleep_ms(1000);
+		/* Count network time, including optional plots, towards the period.
+		 * Never replay missed intervals. Check for shutdown every 250 ms. */
+		while (atomic_load(&g_telemetry_run) &&
+		       os_gettime_ns() - started_ns < TELEMETRY_POLL_SECONDS * 1000000000ULL)
+			os_sleep_ms(250);
 	}
 
 	return NULL;
@@ -1175,7 +1195,8 @@ struct fractisynth_dock_state {
 
 /* The existing state ABI describes retained values. Return current poll
  * status and its acquisition time in the same critical section. */
-bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acquired)
+bool fractisynth_read_telemetry(struct fractisynth_dock_state *out, uint32_t *acquired,
+				uint32_t *wind_utc, uint32_t *flux_utc, bool *wind_current)
 {
 	if (!out)
 		return false;
@@ -1200,8 +1221,15 @@ bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acq
 	} else {
 		out->verdict = 0;
 	}
-	bool current = synthobs_poll_current(g_primary_poll, os_gettime_ns(), time(NULL),
-					     POLL_TIMEOUT_SECONDS);
+	uint64_t tick = os_gettime_ns();
+	time_t now = time(NULL);
+	bool current = synthobs_poll_current(g_primary_poll, tick, now, POLL_TIMEOUT_SECONDS);
+	if (wind_utc)
+		*wind_utc = (uint32_t)g_swo.wind_at;
+	if (flux_utc)
+		*flux_utc = (uint32_t)g_swo.flux_at;
+	if (wind_current)
+		*wind_current = synthobs_poll_current(g_swo.wind_poll, tick, now, POLL_TIMEOUT_SECONDS);
 	if (acquired)
 		*acquired = current ? (uint32_t)g_primary_poll.received_utc : 0;
 	pthread_mutex_unlock(&g_swo_mutex);
@@ -1209,6 +1237,11 @@ bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acq
 	audio_envelope_read(&out->audio_rms, &out->audio_peak, &out->audio_reactivity, &has_audio);
 	out->audio_active = has_audio ? 1 : 0;
 	return current;
+}
+
+bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acquired)
+{
+	return fractisynth_read_telemetry(out, acquired, NULL, NULL, NULL);
 }
 
 void fractisynth_get_state(struct fractisynth_dock_state *out)
@@ -1981,7 +2014,9 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 
 	struct fractisynth_dock_state st;
 	uint32_t acquired = 0;
-	bool current = fractisynth_read_snapshot(&st, &acquired);
+	uint32_t wind_utc = 0, flux_utc = 0;
+	bool wind_current = false;
+	bool current = fractisynth_read_telemetry(&st, &acquired, &wind_utc, &flux_utc, &wind_current);
 	bool retained = st.swo_calibrated || st.gateway_locked;
 
 	int sc = W >= 1100 ? 3 : (W >= 700 ? 2 : 1);
@@ -1995,6 +2030,8 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 	int y = colY;
 	if (current)
 		t8_text(b, W, H, x, y, "LIVE - NOAA SWPC VERIFIED", sc, 58, 175, 169, 255);
+	else if (wind_current)
+		t8_text(b, W, H, x, y, "WIND CURRENT - SWO HOLD", sc, 232, 163, 61, 255);
 	else if (retained)
 		t8_text(b, W, H, x, y, "HOLD - PARTIAL OR STALE DATA", sc, 232, 163, 61, 255);
 	else
@@ -2035,6 +2072,23 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 		t8_text(b, W, H, x, y, ln, sc, 232, 163, 61, 255);
 	} else {
 		t8_text(b, W, H, x, y, "AUDIO  --  ACQUIRING", sc, 232, 163, 61, 255);
+	}
+
+	/* UTC refers to NOAA's observations, not our last HTTP request. */
+	y += lh + 6;
+	if (wind_utc && y + lh < H - 54) {
+		snprintf(ln, sizeof ln, "WIND %02u:%02u UTC  %s", wind_utc / 3600 % 24,
+			 wind_utc / 60 % 60, wind_current ? "CURRENT" : "HELD");
+		t8_text(b, W, H, x, y, ln, sc, 210, 205, 193, 255);
+		y += lh;
+	}
+	if (flux_utc && y + lh < H - 54) {
+		time_t wall = time(NULL);
+		if (wall >= (time_t)flux_utc) {
+			unsigned age_min = (unsigned)(wall - flux_utc) / 60;
+			snprintf(ln, sizeof ln, "F10.7 AGE   %uH %02uM", age_min / 60, age_min % 60);
+			t8_text(b, W, H, x, y, ln, sc, 210, 205, 193, 255);
+		}
 	}
 
 	/* waveform sparklines (right column, below the title) */
@@ -2118,11 +2172,11 @@ static void fcv_render_graph(fractisynth_console_data_t *f)
 	const char *title, *unit, *sub, *axis_left;
 	uint8_t cr, cg, cb;
 	switch (metric) {
-	case 1: ser = SER_DENS; title = "SOLAR WIND DENSITY"; unit = "P/CM3"; sub = "NOAA SWPC HISTORY - 2H 1-MIN"; axis_left = "-2H"; cr = 232; cg = 163; cb = 61; break;
-	case 2: ser = SER_TEMP; title = "SOLAR WIND TEMPERATURE"; unit = "K"; sub = "NOAA SWPC HISTORY - 2H 1-MIN"; axis_left = "-2H"; cr = 232; cg = 49; cb = 58; break;
+	case 1: ser = SER_DENS; title = "SOLAR WIND DENSITY"; unit = "P/CM3"; sub = "NOAA SWPC HISTORY - 1-MIN SAMPLES"; axis_left = "FIRST"; cr = 232; cg = 163; cb = 61; break;
+	case 2: ser = SER_TEMP; title = "SOLAR WIND TEMPERATURE"; unit = "K"; sub = "NOAA SWPC HISTORY - 1-MIN SAMPLES"; axis_left = "FIRST"; cr = 232; cg = 49; cb = 58; break;
 	case 3: ser = SER_XRAY; title = "GOES X-RAY FLUX 0.1-0.8NM"; unit = "W/M2"; sub = "NOAA SWPC HISTORY - 6H 1-MIN - LOG"; axis_left = "-6H"; logscale = 1; cr = 200; cg = 120; cb = 232; break;
 	case 4: ser = SER_KP; title = "PLANETARY K-INDEX (KP)"; unit = ""; sub = "NOAA SWPC HISTORY - 1-MIN EST"; axis_left = "-KP MIN"; cr = 120; cg = 200; cb = 120; break;
-	default: ser = SER_WIND; title = "SOLAR WIND SPEED"; unit = "KM/S"; sub = "NOAA SWPC HISTORY - 2H 1-MIN"; axis_left = "-2H"; cr = 58; cg = 175; cb = 169; break;
+	default: ser = SER_WIND; title = "SOLAR WIND SPEED"; unit = "KM/S"; sub = "NOAA SWPC HISTORY - 1-MIN SAMPLES"; axis_left = "FIRST"; cr = 58; cg = 175; cb = 169; break;
 	}
 
 	t8_fill_rect(b, W, H, 0, 0, W, H, 18, 18, 14, 255);
