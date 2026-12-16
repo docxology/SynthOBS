@@ -10,7 +10,7 @@ From this source checkout, run the following command with Python 3.11 or newer. 
 uv run --locked synthobs-stream --export solar-show
 ```
 
-Use a new folder. The exporter refuses an existing destination. Keep the five HTML files together with `eclipse.png`. Open `wind.html` in a browser to check the data and layout. In OBS add a [Browser Source](https://obsproject.com/kb/browser-source) with **Local file** enabled, select a page and set the size to 1920 × 1080. Keep source control permissions disabled. The pages need no OBS password, no native filter and no remote fonts.
+Use a new folder. The exporter refuses an existing destination. Keep the six HTML files together with `eclipse.png`. Open `wind.html` in a browser to check the data and layout. In OBS add a [Browser Source](https://obsproject.com/kb/browser-source) with **Local file** enabled, select a page and set the size to 1920 × 1080. Keep source control permissions disabled. The pages need no OBS password, no native filter and no remote fonts.
 
 | OBS scene role | Offline file | Current service path | What the audience sees |
 | --- | --- | --- | --- |
@@ -19,9 +19,23 @@ Use a new folder. The exporter refuses an existing destination. Keep the five HT
 | Gateway | phase.html | /phase | Lock as the primary readout, speed trace below |
 | Discussion | lower.html | /lower | Transparent strip above the camera |
 | Solar standby | standby.html | /standby | A number-free break slate |
-| Closing | Local credit slide | — | NOAA SWPC, SynthOBS and FourCast credits |
+| Closing | closing.html | /closing | Script-free credits for NOAA SWPC, SynthOBS and FourCast |
 
 Make a separate Browser Source per view. Changing a shared source URL also changes its other uses. Keep a local standby source independent of the polling process.
+
+The offline closing slate is independent of the data reader. It only loads the adjacent eclipse illustration. In FourCast bind **Solar wind** twice to the same scene, at minutes 1 and 13. Cue the closing slate at minute 16. To compare replay with current wind, create a separate manual scene for the current view and keep the replay role intact.
+
+## Check the Browser Source
+
+For a running reader on the default port, inspect one small report with `curl --fail http://127.0.0.1:8766/health.json`. It uses the same immutable sample as the audience view. Two requests can straddle a poll. Compare their observation stamps.
+
+| Status | Reason | Operator decision |
+| --- | --- | --- |
+| waiting | starting or poll_failed | Use the opening or standby still until a first measurement arrives. |
+| current | fresh | Read the observation time and check the picture in Preview. |
+| hold | poll_failed, clock, observation_expired or poll_expired | Keep the last sample labeled as held. Cue the local standby if presenting current conditions. |
+
+Version 1 reports `observed` and `checked` in UTC, `samples`, and `observationAge`, `pollAge` and `expiresIn` in seconds. A missing clock or observation has a null age. A current response requires a valid poll within 90 seconds and an observation younger than 600 seconds. The reported poll age uses the larger of elapsed monotonic time and UTC delay, so the same limit also covers a machine that slept between polls. The native FractiSynth dock independently checks wind, flux and active regions. A disagreement calls for comparing inputs and timestamps before taking the scene. The health report cannot establish broadcast or ingest state.
 
 ## Current readings
 
