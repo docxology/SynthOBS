@@ -146,3 +146,4 @@ def test_held_and_frozen_snapshots_cannot_claim_live_status() -> None:
     assert "bool live = !m_freeze && current;" in dock
     assert "HOLD - frozen snapshot" in dock
     assert "m_wind_count = fractisynth_get_series" in dock
+    assert "if (wind_json) {" in c and "wind_json && wind_ok" not in c

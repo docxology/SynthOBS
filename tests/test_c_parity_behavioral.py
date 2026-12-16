@@ -150,7 +150,7 @@ def test_native_rtsw_parser_matches_python_current_and_rejected_rows(tmp_path: P
         check=False,
     )
     if result.returncode != 0:
-        pytest.skip(f"native RTSW harness did not compile: {result.stderr[:300]}")
+        pytest.fail(f"native RTSW harness did not compile: {result.stderr[:300]}")
 
     now = datetime.now(timezone.utc).replace(microsecond=0)
     stamp = lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -168,6 +168,28 @@ def test_native_rtsw_parser_matches_python_current_and_rejected_rows(tmp_path: P
             check=True,
         )
         return completed.stdout.strip().split()
+
+    record = json.dumps([feed[2]], separators=(",", ":"))
+    for key in ('"active"', '"time_tag"', '"proton_speed"'):
+        spaced = record.replace(key + ":", key + " \r\n:\t\n")
+        parsed = subprocess.check_output([str(binary), "3600", spaced], text=True).split()
+        assert float(parsed[0]) == 480 and int(parsed[1]) == 1
+        for bad in (" ", "::", ": :"):
+            invalid = record.replace(key + ":", key + bad)
+            parsed = subprocess.check_output([str(binary), "3600", invalid], text=True).split()
+            assert float(parsed[0]) == -1 and int(parsed[1]) == 0
+    for bad in (record.replace("true", "truejunk"), record.replace('Z"', 'Z"junk')):
+        parsed = subprocess.check_output([str(binary), "3600", bad], text=True).split()
+        assert float(parsed[0]) == -1 and int(parsed[1]) == 0
+
+    delayed = [{**row, "time_tag": stamp(now - timedelta(minutes=minutes))}
+               for row, minutes in zip(feed[1:], (12, 11))]
+    assert float(run(delayed, 600)[0]) == -1
+    history = delayed + [{**feed[2], "time_tag": stamp(now + timedelta(minutes=30))}]
+    native_history = run(history, 10800)
+    assert int(native_history[1]) == 2
+    assert [float(v) for v in native_history[4:]] == [470, 480]
+    assert parse_noaa_plasma_series(history, now=now, max_age_s=10800)[1] == [470, 480]
 
     wind = parse_noaa_solar_wind(feed, now=now, max_age_s=3600.0)
     density, speed, _temp = parse_noaa_plasma_series(feed, now=now, max_age_s=3600.0)
