@@ -118,6 +118,33 @@ static inline bool synthobs_timestamp_is_fresh(const char *raw, double max_age_s
 	       synthobs_observation_is_fresh(observed, max_age_seconds);
 }
 
+/* NOAA supplies a flat array of records. A partial download must not
+ * promote an old prefix to a current measurement. */
+static bool synthobs_record_array(const char *json)
+{
+	if (!json)
+		return false;
+	const char *p = json + strspn(json, " \r\n\t");
+	if (*p++ != '[')
+		return false;
+	for (;;) {
+		p += strspn(p, " \r\n\t");
+		if (*p != '{')
+			return false;
+		const char *end = strpbrk(p + 1, "{}");
+		if (!end || *end != '}')
+			return false;
+		p = end + 1;
+		p += strspn(p, " \r\n\t");
+		if (*p == ']') {
+			p++;
+			return p[strspn(p, " \r\n\t")] == '\0';
+		}
+		if (*p++ != ',')
+			return false;
+	}
+}
+
 static const char *synthobs_json_object_end(const char *obj)
 {
 	return obj ? strchr(obj, '}') : NULL;
@@ -157,17 +184,27 @@ static int synthobs_json_number_field(const char *obj, const char *oend, const c
 	if (!p || p > oend)
 		return 0;
 	p += strlen(needle);
-	while (*p && p < oend && (*p == ':' || *p == ' ' || *p == '\t' || *p == '"'))
+	p += strspn(p, " \r\n\t");
+	if (p >= oend || *p++ != ':')
+		return 0;
+	p += strspn(p, " \r\n\t");
+	bool quoted = *p == '"';
+	if (quoted)
 		p++;
 	char *end = NULL;
 	float value = strtof(p, &end);
 	if (end == p || end > oend || !isfinite(value))
 		return 0;
+	if (quoted && (end >= oend || *end++ != '"'))
+		return 0;
+	end += strspn(end, " \r\n\t");
+	if (end > oend || (end != oend && *end != ','))
+		return 0;
 	*out = value;
 	return 1;
 }
 
-static int synthobs_json_bool_field_is_false(const char *obj, const char *oend,
+static int synthobs_json_bool_field_is_true(const char *obj, const char *oend,
 						 const char *key)
 {
 	if (!obj || !oend || !key)
@@ -180,13 +217,18 @@ static int synthobs_json_bool_field_is_false(const char *obj, const char *oend,
 	p += strlen(needle);
 	while (*p && p < oend && (*p == ':' || *p == ' ' || *p == '\t'))
 		p++;
-	return strncmp(p, "false", 5) == 0;
+	if (oend - p < 4 || strncmp(p, "true", 4) != 0)
+		return 0;
+	p += 4;
+	while (p < oend && strchr(" \t\r\n", *p))
+		p++;
+	return p == oend || *p == ',';
 }
 
 static float synthobs_extract_rtsw_wind_observation(const char *json, double max_age_seconds,
 						    double *observed_at)
 {
-	if (!json || !isfinite(max_age_seconds) || max_age_seconds < 0.0)
+	if (!synthobs_record_array(json) || !isfinite(max_age_seconds) || max_age_seconds < 0.0)
 		return -1.0f;
 	float latest_speed = -1.0f;
 	double latest_time = 0.0;
@@ -198,17 +240,19 @@ static float synthobs_extract_rtsw_wind_observation(const char *json, double max
 			break;
 		char time_tag[64] = {0};
 		double observed;
-		if (!synthobs_json_bool_field_is_false(p, oend, "active") &&
+		if (synthobs_json_bool_field_is_true(p, oend, "active") &&
 		    synthobs_json_string_field(p, oend, "time_tag", time_tag, sizeof(time_tag)) &&
 		    synthobs_parse_timestamp(time_tag, &observed) &&
-		    (!have_latest || observed > latest_time)) {
+		    (!have_latest || observed >= latest_time)) {
 			float speed;
+			bool valid = synthobs_json_number_field(p, oend, "proton_speed", &speed) &&
+				     speed > 0.0f;
+			if (!valid || (have_latest && observed == latest_time && speed != latest_speed))
+				latest_speed = -1.0f;
+			else
+				latest_speed = speed;
 			have_latest = true;
 			latest_time = observed;
-			latest_speed = synthobs_json_number_field(p, oend, "proton_speed", &speed) &&
-					       speed > 0.0f
-					       ? speed
-					       : -1.0f;
 		}
 		p = oend + 1;
 	}
@@ -227,7 +271,7 @@ static inline float synthobs_extract_rtsw_wind_speed(const char *json, double ma
 static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, float *speed,
 						      float *temp, int max, double max_age_seconds)
 {
-	if (!json || !density || !speed || !temp || max <= 0 || !isfinite(max_age_seconds) ||
+	if (!synthobs_record_array(json) || !density || !speed || !temp || max <= 0 || !isfinite(max_age_seconds) ||
 	    max_age_seconds < 0.0)
 		return 0;
 	int n = 0;
@@ -242,7 +286,7 @@ static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, f
 		char time_tag[64] = {0};
 		double observed;
 		float d = 0.0f, s = 0.0f, t = 0.0f;
-		if (!synthobs_json_bool_field_is_false(p, oend, "active") &&
+		if (synthobs_json_bool_field_is_true(p, oend, "active") &&
 		    synthobs_json_string_field(p, oend, "time_tag", time_tag, sizeof(time_tag)) &&
 		    synthobs_json_number_field(p, oend, "proton_density", &d) &&
 		    synthobs_json_number_field(p, oend, "proton_speed", &s) &&

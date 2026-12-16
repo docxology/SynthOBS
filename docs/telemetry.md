@@ -49,6 +49,33 @@ inactive rows.
 > Python `parse_noaa_solar_regions` take the latest-date count, and both fail closed on an
 > empty/malformed feed.
 
+## How long each measurement stays current
+
+The native HUD and dock use three observation clocks. The limits below are
+SynthOBS policy. Each age starts at the NOAA observation time in UTC. Repeated
+downloads of the same measurement cannot reset it.
+
+| Input | Accepted age | Use |
+| --- | --- | --- |
+| Active one-minute proton speed | Under 10 minutes | Gateway phase and lock |
+| F10.7 solar radio flux | Under 24 hours | Amplitude calibration |
+| Solar regions, latest observation date at 00:00 UTC | Under 72 hours | Amplitude divisor |
+
+[Penticton measures radio flux three times daily](https://www.spaceweather.gc.ca/forecast-prevision/solar-solaire/solarflux/sx-3-en.php).
+In winter the interval from 22:00 to 18:00 UTC spans 20 hours. A 24-hour limit
+covers that interval and leaves four hours for delivery. For example, at
+19:00 UTC, yesterday's 22:00 flux can calibrate an 18:55 wind measurement.
+At 19:05 that wind expires even if the flux and region count still pass.
+
+A complete poll must succeed within the last 90 seconds, measured on both
+monotonic and wall clocks. A failure, time reversal or expired input removes
+the verified status and suppresses the provenance strip. Valid wind can still
+update the phase when amplitude inputs fail. The HUD shows its observation
+time and labels retained wind as held. The three-hour native plasma graph
+window controls history length only. Generic Python payload helpers keep
+their configurable age windows. The current Browser Source separately
+enforces the ten-minute wind limit and 90-second polling limit.
+
 ## The fail-closed contract
 
 This is the heart of the design: **bad data never produces output.** There is no

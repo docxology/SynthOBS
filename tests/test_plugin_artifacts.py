@@ -208,18 +208,19 @@ def test_native_fail_closed_finiteness_guards_are_pinned(c_source: str, rtsw_par
 
 
 def test_native_telemetry_freshness_and_latest_record_guards_are_pinned(c_source: str) -> None:
-    assert "TELEMETRY_MAX_AGE_SECONDS" in c_source
+    assert "WIND_MAX_AGE_SECONDS" in c_source
+    assert "PLASMA_HISTORY_SECONDS" in c_source
     assert "REGIONS_MAX_AGE_SECONDS" in c_source
     assert "timestamp_is_fresh" in c_source
     assert 'json_string_field(p, oend, "time_tag"' in c_source
-    assert "timestamp_is_fresh(time_tag, TELEMETRY_MAX_AGE_SECONDS)" in c_source
+    assert "timestamp_is_fresh(time_tag, FLUX_MAX_AGE_SECONDS)" in c_source
     assert "timestamp_is_fresh(maxdate, REGIONS_MAX_AGE_SECONDS)" in c_source
 
 
 
 
 def test_solar_graph_metric_time_axes_are_pinned(c_source: str) -> None:
-    assert 'axis_left = "-2H"' in c_source
+    assert 'axis_left = "FIRST"' in c_source
     assert 'axis_left = "-6H"' in c_source
     assert '"-%d MIN"' in c_source
     assert "metric-aware horizon" in c_source

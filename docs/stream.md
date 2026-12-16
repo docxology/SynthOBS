@@ -37,6 +37,18 @@ For a running reader on the default port, inspect one small report with `curl --
 
 Version 1 reports `observed` and `checked` in UTC, `samples`, and `observationAge`, `pollAge` and `expiresIn` in seconds. A missing clock or observation has a null age. A current response requires a valid poll within 90 seconds and an observation younger than 600 seconds. The reported poll age uses the larger of elapsed monotonic time and UTC delay, so the same limit also covers a machine that slept between polls. The native FractiSynth dock independently checks wind, flux and active regions. A disagreement calls for comparing inputs and timestamps before taking the scene. The health report cannot establish broadcast or ingest state.
 
+### Using current measurements throughout a rundown
+
+Keep the original replay scenes. Make separate scenes using the local
+`/opening`, `/wind`, `/phase` and `/lower` views. Bind a second copy of the
+rundown to those scenes, reusing the current wind scene for both wind cues.
+Keep standby and credits local. Check the observation time on each screen.
+In the FractiSynth telemetry HUD, compare the wind UTC minute and speed to
+the Browser Source. Independent requests can straddle a sample boundary.
+Compare equal timestamps before comparing values. A current wind reading can
+coexist with an SWO hold when the calibration feed is missing.
+[Native observation limits](telemetry.md#how-long-each-measurement-stays-current)
+
 ## Current readings
 
 ```sh

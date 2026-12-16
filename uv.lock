@@ -1070,7 +1070,7 @@ wheels = [
 
 [[package]]
 name = "synthobs"
-version = "1.619.0"
+version = "1.619.1"
 source = { editable = "." }
 
 [package.optional-dependencies]

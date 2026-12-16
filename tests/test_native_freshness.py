@@ -19,7 +19,7 @@ def test_native_poll_dropout_recovery_and_expiry(tmp_path: Path) -> None:
     names = (
         "EGS_PHI|EGS_GATEWAY_KEY|REFERENCE_SOLAR_WIND_KMS|M_TWO_PI|"
         "TELEMETRY_POLL_SECONDS|POLL_TIMEOUT_SECONDS|"
-        "TELEMETRY_MAX_AGE_SECONDS|REGIONS_MAX_AGE_SECONDS"
+        "FLUX_MAX_AGE_SECONDS|WIND_MAX_AGE_SECONDS|REGIONS_MAX_AGE_SECONDS"
     )
     constants = re.findall(rf"^#define (?:{names}) .+$", src, re.MULTILINE)
     state = src[src.index("typedef struct fractisynth_swo {"):src.index("static fractisynth_swo_t g_swo")]
@@ -55,16 +55,44 @@ int main(void) {
     assert(!synthobs_poll_current(stamp, start, now + 120, POLL_TIMEOUT_SECONDS));
     assert(!synthobs_poll_current(stamp, start - 1, now, POLL_TIMEOUT_SECONDS));
     assert(!synthobs_poll_current(stamp, start, now - 1, POLL_TIMEOUT_SECONDS));
-    stamp = update_primary_poll(&state, 130, 9, 450, now, now, now - TELEMETRY_MAX_AGE_SECONDS, start, now);
+    // Yesterday's final flux still calibrates today's minute wind. Never
+    // extend the ten-minute wind deadline to match a slower channel.
+    assert(FLUX_MAX_AGE_SECONDS == 86400 && WIND_MAX_AGE_SECONDS == 600);
+    assert(POLL_TIMEOUT_SECONDS == 90 && REGIONS_MAX_AGE_SECONDS == 259200);
+    fractisynth_swo_t morning = {0};
+    stamp = update_primary_poll(&morning, 92, 4, 383.2f, now - 21*3600, now - 19*3600,
+                                now - 599, start, now);
+    assert(morning.is_calibrated && morning.gateway_locked);
     assert(synthobs_poll_current(stamp, start, now, POLL_TIMEOUT_SECONDS));
     assert(!synthobs_poll_current(stamp, start, now + 1, POLL_TIMEOUT_SECONDS));
-    retained = state.system_phase_vector;
-    stamp = update_primary_poll(&state, 170, 8, 465, now - TELEMETRY_MAX_AGE_SECONDS - 1,
+    assert(morning.wind_at == now - 599 && morning.flux_at == now - 21*3600);
+    retained = morning.system_phase_vector;
+    stamp = update_primary_poll(&morning, 170, 8, 465, now - FLUX_MAX_AGE_SECONDS,
                                 now, now, start, now);
-    assert(!stamp.received_utc && state.system_phase_vector == retained && state.solar_wind_kms == 465);
-    stamp = update_primary_poll(&state, 180, 8, 470, now, now, now - TELEMETRY_MAX_AGE_SECONDS - 1,
-                                start, now);
-    assert(!stamp.received_utc && state.system_phase_vector != retained && state.solar_wind_kms == 465);
+    assert(!stamp.received_utc && morning.system_phase_vector == retained && morning.solar_wind_kms == 465);
+    assert(synthobs_poll_current(morning.wind_poll, start, now, POLL_TIMEOUT_SECONDS));
+    stamp = update_primary_poll(&morning, 180, 8, 470, now, now, now - 1, start, now);
+    assert(!stamp.received_utc && morning.system_phase_vector != retained && morning.solar_wind_kms == 465);
+    assert(!morning.wind_poll.received_utc); // a regressing sample cannot become current
+    for (int i = 0; i < 3; ++i) {
+        fractisynth_swo_t fresh = {0};
+        double dates[] = {now, now, now};
+        int bounds[] = {FLUX_MAX_AGE_SECONDS, REGIONS_MAX_AGE_SECONDS, WIND_MAX_AGE_SECONDS};
+        dates[i] -= bounds[i] - 1;
+        stamp = update_primary_poll(&fresh, 92, 4, 385, dates[0], dates[1], dates[2], start, now);
+        assert(stamp.received_utc && !synthobs_poll_current(stamp, start, now + 1, POLL_TIMEOUT_SECONDS));
+        // First poll at expiry and future-dated records both fail closed.
+        for (int j = 0; j < 2; ++j) {
+            fresh = (fractisynth_swo_t){0};
+            dates[i] = j ? now + 1 : now - bounds[i];
+            stamp = update_primary_poll(&fresh, 92, 4, 385, dates[0], dates[1], dates[2], start, now);
+            assert(!stamp.received_utc && fresh.gateway_locked == (i != 2) && fresh.is_calibrated == (i == 2));
+        }
+    }
+    stamp = update_primary_poll(&morning, 92, 4, 386, now, now, now, start, now);
+    assert(synthobs_poll_current(stamp, start, now + 89, POLL_TIMEOUT_SECONDS));
+    assert(!synthobs_poll_current(stamp, start, now + 90, POLL_TIMEOUT_SECONDS));
+    assert(!synthobs_poll_current(stamp, start + 90000000000ULL, now, POLL_TIMEOUT_SECONDS));
     return 0;
 }
 """,
@@ -81,7 +109,7 @@ int main(void) {
 def test_held_and_frozen_snapshots_cannot_claim_live_status() -> None:
     c = (NATIVE / "fractisynth.c").read_text(encoding="utf-8")
     dock = (NATIVE / "fractisynth_dock.cpp").read_text(encoding="utf-8")
-    assert "bool current = fractisynth_read_snapshot(&st, &acquired)" in c
+    assert "bool current = fractisynth_read_telemetry(&st, &acquired, &wind_utc, &flux_utc, &wind_current)" in c
     assert "if (current && st.swo_calibrated && st.gateway_locked && st.flux > 0.0f)" in c
     assert "uint32_t obs = acquired;" in c
     assert "HOLD - PARTIAL OR STALE DATA" in c

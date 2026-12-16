@@ -18,7 +18,7 @@ static inline struct synthobs_poll synthobs_poll_result(bool accepted, uint64_t 
 							time_t utc, double deadline)
 {
 	struct synthobs_poll stamp = {0};
-	if (accepted && utc > 0 && isfinite(deadline) && deadline >= (double)utc) {
+	if (accepted && utc > 0 && isfinite(deadline) && deadline > (double)utc) {
 		stamp.received_ns = now_ns;
 		stamp.received_utc = utc;
 		stamp.expires_utc = deadline;
@@ -32,7 +32,7 @@ static inline bool synthobs_poll_current(struct synthobs_poll stamp, uint64_t no
 					time_t utc, unsigned max_gap_s)
 {
 	return stamp.received_utc > 0 && utc >= stamp.received_utc &&
-	       (double)utc <= stamp.expires_utc && difftime(utc, stamp.received_utc) < max_gap_s &&
+	       (double)utc < stamp.expires_utc && difftime(utc, stamp.received_utc) < max_gap_s &&
 	       now_ns >= stamp.received_ns && now_ns - stamp.received_ns < max_gap_s * 1000000000ULL;
 }
 

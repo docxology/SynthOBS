@@ -52,7 +52,8 @@ struct fractisynth_dock_state {
 	int gateway_locked;
 	int audio_active;
 };
-bool fractisynth_read_snapshot(struct fractisynth_dock_state *out, uint32_t *acquired);
+bool fractisynth_read_telemetry(struct fractisynth_dock_state *out, uint32_t *acquired,
+				uint32_t *wind_utc, uint32_t *flux_utc, bool *wind_current);
 int fractisynth_get_console_theme(void);
 int fractisynth_get_series(int metric, float *out, int max); /* 0 wind,1 dens,2 temp,3 X-ray,4 Kp */
 }
@@ -271,11 +272,12 @@ protected:
 	void paintEvent(QPaintEvent *) override
 	{
 		fractisynth_dock_state st;
-		bool current = false;
+		bool current = false, wind_current = false;
+		uint32_t wind_utc = 0;
 		if (m_freeze && m_have_cached) {
 			st = m_cached; /* hold the snapshot */
 		} else {
-			current = fractisynth_read_snapshot(&st, nullptr);
+			current = fractisynth_read_telemetry(&st, nullptr, &wind_utc, nullptr, &wind_current);
 			m_wind_count = fractisynth_get_series(0, m_wind, 256);
 			m_cached = st;
 			m_have_cached = true;
@@ -315,7 +317,8 @@ protected:
 		p.setPen(dotc);
 		p.drawText(QRectF(26, 28, w - 38, 16), Qt::AlignLeft | Qt::AlignVCenter,
 			   m_freeze ? fs("HOLD - frozen snapshot")
-			   : live ? fs("LIVE \xc2\xb7 NOAA SWPC verified")
+			   : live ? fs("LIVE - wind %02u:%02u UTC", wind_utc / 3600 % 24, wind_utc / 60 % 60)
+			   : wind_current ? fs("Wind current - SWO HOLD")
 				: st.swo_calibrated || st.gateway_locked
 					  ? fs("HOLD - partial or stale")
 					  : fs("acquiring telemetry\xe2\x80\xa6"));
