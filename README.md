@@ -34,7 +34,7 @@ Start with the [documentation index](docs/README.md), the
 [OBS installation guide](docs/build-and-install.md), or the
 [offline manuscript build](docs/rendering.md).
 
-[Stream a measured hour of solar wind with FourCast](docs/stream.md) using the new Python Browser Sources. The source tree targets 1.619.1. The archived release and its OBS evidence remain versioned separately.
+[Stream a measured hour of solar wind with FourCast](docs/stream.md) using the new Python Browser Sources. The source tree targets 1.619.2. The archived release and its OBS evidence remain versioned separately.
 
 ## Public v1 distribution
 

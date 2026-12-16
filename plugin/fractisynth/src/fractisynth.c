@@ -1,5 +1,5 @@
 /*
- * FractiSynth — the native transducer core for SynthOBS (v1.619.1).
+ * FractiSynth — the native transducer core for SynthOBS (v1.619.2).
  *
  * A libobs plugin exposing three filters and an interactive console source bound
  * natively to El Gran Sol's Fractal
@@ -470,7 +470,7 @@ static char *telemetry_http_get(const char *url)
 	 * (also threaded) — see telemetry_thread_stop. */
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-	curl_easy_setopt(curl, CURLOPT_USERAGENT, "FractiSynth/1.619.1");
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, "FractiSynth/1.619.2");
 	/* Abort a hung transfer as soon as shutdown is requested. */
 	curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_abort_cb);
@@ -1628,6 +1628,7 @@ typedef struct fractisynth_console_data {
 	uint8_t *hud_buf;     /* RGBA scratch (W*H*4), reused across frames */
 	size_t hud_cap;       /* allocated size of hud_buf */
 	gs_texture_t *hud_tex;
+	struct synthobs_panel panel;
 	int hud_w, hud_h;     /* dimensions of hud_tex */
 	float hist_t;         /* seconds accumulator for ~2 Hz history sampling */
 } fractisynth_console_data_t;
@@ -1913,9 +1914,31 @@ static uint8_t *hud_buf_ensure(fractisynth_console_data_t *f, int W, int H)
 	return f->hud_buf;
 }
 
+static void hud_draw(fractisynth_console_data_t *f, int W, int H)
+{
+	if (!f->hud_tex)
+		return;
+	const bool prev_srgb = gs_framebuffer_srgb_enabled();
+	gs_enable_framebuffer_srgb(false);
+	gs_effect_t *def = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+	gs_eparam_t *img = gs_effect_get_param_by_name(def, "image");
+	gs_effect_set_texture(img, f->hud_tex);
+	while (gs_effect_loop(def, "Draw"))
+		gs_draw_sprite(f->hud_tex, 0, (uint32_t)W, (uint32_t)H);
+	gs_enable_framebuffer_srgb(prev_srgb);
+}
+
+static bool hud_reuse(fractisynth_console_data_t *f, int W, int H, struct synthobs_panel next)
+{
+	if (!f->hud_tex || f->hud_w != W || f->hud_h != H || !synthobs_panel_reusable(f->panel, next))
+		return false;
+	hud_draw(f, W, H);
+	return true;
+}
+
 /* Upload f->hud_buf to a dynamic texture and draw it 1:1 (no sRGB transform, so
  * any embedded blue-LSB data survives). Shared by the HUD and Solar Graph feeds. */
-static void hud_blit(fractisynth_console_data_t *f, int W, int H)
+static void hud_blit(fractisynth_console_data_t *f, int W, int H, struct synthobs_panel next)
 {
 	uint8_t *b = f->hud_buf;
 	const uint8_t *data = b;
@@ -1928,16 +1951,10 @@ static void hud_blit(fractisynth_console_data_t *f, int W, int H)
 	} else {
 		gs_texture_set_image(f->hud_tex, b, (uint32_t)(W * 4), false);
 	}
-	if (!f->hud_tex)
-		return;
-	const bool prev_srgb = gs_framebuffer_srgb_enabled();
-	gs_enable_framebuffer_srgb(false);
-	gs_effect_t *def = obs_get_base_effect(OBS_EFFECT_DEFAULT);
-	gs_eparam_t *img = gs_effect_get_param_by_name(def, "image");
-	gs_effect_set_texture(img, f->hud_tex);
-	while (gs_effect_loop(def, "Draw"))
-		gs_draw_sprite(f->hud_tex, 0, (uint32_t)W, (uint32_t)H);
-	gs_enable_framebuffer_srgb(prev_srgb);
+	if (f->hud_tex) {
+		f->panel = next;
+		hud_draw(f, W, H);
+	}
 }
 
 static void hud_marker(fractisynth_console_data_t *f, uint8_t *b, int W, int H)
@@ -2004,6 +2021,19 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 	int W = (int)f->width, H = (int)f->height;
 	if (W < 64 || H < 64)
 		return;
+	struct fractisynth_dock_state st;
+	uint32_t acquired = 0;
+	uint32_t wind_utc = 0, flux_utc = 0;
+	bool wind_current = false;
+	bool current = fractisynth_read_telemetry(&st, &acquired, &wind_utc, &flux_utc, &wind_current);
+	struct synthobs_panel next = {
+		.tick = os_gettime_ns(), .feed = 5, .acquired = acquired, .wind = wind_utc,
+		.flux = flux_utc, .current = current, .wind_current = wind_current,
+		.calibrated = st.swo_calibrated, .locked = st.gateway_locked,
+		.audio = st.audio_active, .marker = f->marker_age > 0.0f,
+	};
+	if (hud_reuse(f, W, H, next))
+		return;
 	size_t need = (size_t)W * H * 4;
 	uint8_t *b = hud_buf_ensure(f, W, H);
 	if (!b)
@@ -2012,11 +2042,6 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 	t8_fill_rect(b, W, H, 0, 0, W, H, 22, 21, 17, 255);   /* charcoal bg */
 	t8_fill_rect(b, W, H, 0, 0, W, 4, 58, 175, 169, 255); /* top accent */
 
-	struct fractisynth_dock_state st;
-	uint32_t acquired = 0;
-	uint32_t wind_utc = 0, flux_utc = 0;
-	bool wind_current = false;
-	bool current = fractisynth_read_telemetry(&st, &acquired, &wind_utc, &flux_utc, &wind_current);
 	bool retained = st.swo_calibrated || st.gateway_locked;
 
 	int sc = W >= 1100 ? 3 : (W >= 700 ? 2 : 1);
@@ -2154,7 +2179,7 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 		t8_text(b, W, H, x, H - 8 * sc - 14, ln, sc, 232, 163, 61, 255);
 	}
 
-	hud_blit(f, W, H);
+	hud_blit(f, W, H, next);
 }
 
 /* ---- Solar Graph feed (feed 6): a big realtime graph of one NOAA metric ---- */
@@ -2163,11 +2188,15 @@ static void fcv_render_graph(fractisynth_console_data_t *f)
 	int W = (int)f->width, H = (int)f->height;
 	if (W < 64 || H < 64)
 		return;
+	int metric = (int)(f->graph_metric + 0.5f);
+	struct synthobs_panel next = {
+		.tick = os_gettime_ns(), .feed = 6, .metric = metric, .marker = f->marker_age > 0.0f,
+	};
+	if (hud_reuse(f, W, H, next))
+		return;
 	uint8_t *b = hud_buf_ensure(f, W, H);
 	if (!b)
 		return;
-
-	int metric = (int)(f->graph_metric + 0.5f);
 	int ser, logscale = 0;
 	const char *title, *unit, *sub, *axis_left;
 	uint8_t cr, cg, cb;
@@ -2248,7 +2277,7 @@ static void fcv_render_graph(fractisynth_console_data_t *f)
 	}
 
 	hud_marker(f, b, W, H);
-	hud_blit(f, W, H);
+	hud_blit(f, W, H, next);
 }
 
 static void fcv_video_render(void *data, gs_effect_t *effect)

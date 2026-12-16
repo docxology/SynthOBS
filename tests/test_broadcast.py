@@ -127,7 +127,39 @@ def test_export_is_local_and_never_replaces_a_directory(tmp_path):
         page("state", replay=True)
 
 
-def test_loopback_is_read_only_with_no_archived_fallback():
+def test_loopback_is_read_only_with_no_archived_fallback(monkeypatch):
+    from synthobs_stream import reader
+
+    from threading import Event
+    from synthobs_stream.__main__ import poll
+
+    # A response that finishes during shutdown must not publish a new sample.
+    stop = Event()
+    def late_response(*args, **kwargs):
+        stop.set()
+        return None, ROWS
+
+    with local_server(0) as closing:
+        initial = closing.sample
+        monkeypatch.setattr("synthobs_stream.__main__._http_get", late_response)
+        poll(closing, stop)
+        assert closing.sample is initial
+
+    # Exercise the embedded server with no upstream connection.
+    monkeypatch.setattr("synthobs_stream.__main__.poll", lambda server, stop: stop.wait(5))
+    with reader(0) as owned:
+        port = owned.server_port
+        with pytest.raises(OSError), reader(port):
+            pytest.fail("A second reader took the same address")
+        client = HTTPConnection(*owned.server_address, timeout=3)
+        try:
+            client.request("GET", "/health.json")
+            assert json.loads(client.getresponse().read())["reason"] == "starting"
+        finally:
+            client.close()
+    with local_server(port) as reopened:
+        assert reopened.server_port == port
+
     with local_server(0) as server:
         thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
         thread.start()

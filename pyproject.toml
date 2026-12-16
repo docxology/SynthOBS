@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synthobs"
-version = "1.619.1"
+version = "1.619.2"
 description = "Golden-ratio OBS broadcast console (SynthOBS) + native transducer (FractiSynth), driven by fail-closed live solar telemetry"
 authors = [
     {name = "Daniel Ari Friedman", email = "daniel@activeinference.institute"},

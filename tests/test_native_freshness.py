@@ -93,6 +93,35 @@ int main(void) {
     assert(synthobs_poll_current(stamp, start, now + 89, POLL_TIMEOUT_SECONDS));
     assert(!synthobs_poll_current(stamp, start, now + 90, POLL_TIMEOUT_SECONDS));
     assert(!synthobs_poll_current(stamp, start + 90000000000ULL, now, POLL_TIMEOUT_SECONDS));
+    // A second Preview/Program draw reuses pixels, never a stale signature.
+    struct synthobs_panel a = {.tick = start, .feed = 5, .current = true,
+                               .wind_current = true, .acquired = 9};
+    struct synthobs_panel b = a;
+    assert(synthobs_panel_reusable(a, b));
+    b.tick += 499999999;
+    assert(synthobs_panel_reusable(a, b));
+    b.tick++;
+    assert(!synthobs_panel_reusable(a, b));
+    b = a; b.tick--;
+    assert(!synthobs_panel_reusable(a, b));
+    b = a; b.current = false;
+    assert(!synthobs_panel_reusable(a, b) && !synthobs_panel_reusable(b, a));
+    b = a; b.wind_current = false;
+    assert(!synthobs_panel_reusable(a, b));
+    b = a; b.wind++;
+    assert(!synthobs_panel_reusable(a, b));
+    b = a; b.acquired++;
+    assert(!synthobs_panel_reusable(a, b));
+    b = a; b.marker = true;
+    assert(!synthobs_panel_reusable(a, b) && !synthobs_panel_reusable(b, a));
+    b = a; b.audio = true;
+    assert(!synthobs_panel_reusable(a, b));
+    a = b; b.tick += 100000000;
+    assert(!synthobs_panel_reusable(a, b));
+    b = a; b.feed = 6;
+    assert(!synthobs_panel_reusable(a, b));
+    a = b; b.metric++;
+    assert(!synthobs_panel_reusable(a, b));
     return 0;
 }
 """,

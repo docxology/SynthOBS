@@ -53,6 +53,8 @@ def poll(server, stop):
             _, raw = _http_get(NOAA_SOLAR_WIND_URL, timeout=8)
         except TelemetryUnavailable:
             raw = None
+        if stop.is_set():
+            return
         server.sample = server.sample.accept(raw, utcnow(), time.monotonic())
         stop.wait(60)
 
