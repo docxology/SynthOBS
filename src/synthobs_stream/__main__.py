@@ -8,12 +8,14 @@ from importlib.resources import files
 import json
 from pathlib import Path
 import threading
+import time
 
-from synthobs.broadcast import WindFeed, wind_reading
+from synthobs.broadcast import wind_reading
+from .health import Sample
 from synthobs.telemetry import NOAA_SOLAR_WIND_URL, TelemetryUnavailable, _http_get
 
 
-VIEWS = ("opening", "wind", "phase", "lower", "standby")
+VIEWS = ("opening", "wind", "phase", "lower", "standby", "closing")
 ASSETS = files("synthobs_stream")
 CAPTURE = datetime(2026, 12, 15, 19, 43, tzinfo=timezone.utc)
 
@@ -21,8 +23,10 @@ CAPTURE = datetime(2026, 12, 15, 19, 43, tzinfo=timezone.utc)
 def page(view, *, replay):
     if view not in VIEWS:
         raise ValueError("Unknown audience view")
+    if view == "closing":
+        return ASSETS.joinpath("closing.html").read_bytes()
     initial = None
-    if replay:
+    if replay and view != "standby":
         reading = wind_reading(ASSETS.joinpath("replay.json").read_bytes(), CAPTURE)
         initial = reading.display("replay")
     template = ASSETS.joinpath("scene.html").read_text(encoding="utf-8")
@@ -49,7 +53,7 @@ def poll(server, stop):
             _, raw = _http_get(NOAA_SOLAR_WIND_URL, timeout=8)
         except TelemetryUnavailable:
             raw = None
-        server.feed = server.feed.poll(raw, utcnow())
+        server.sample = server.sample.accept(raw, utcnow(), time.monotonic())
         stop.wait(60)
 
 
@@ -61,8 +65,9 @@ class Source(BaseHTTPRequestHandler):
         host, port = self.server.server_address
         if self.headers.get("Host") != f"{host}:{port}":
             return self.send_error(403)
-        if self.path == "/state.json":
-            body = json.dumps(self.server.feed.display(utcnow()), allow_nan=False).encode()
+        if self.path in ("/state.json", "/health.json"):
+            state, health = self.server.sample.snapshot(utcnow(), time.monotonic())
+            body = json.dumps(health if self.path == "/health.json" else state, allow_nan=False).encode()
             mime = "application/json"
         elif self.path == "/eclipse.png":
             body = ASSETS.joinpath("eclipse.png").read_bytes()
@@ -89,7 +94,7 @@ class Source(BaseHTTPRequestHandler):
 def local_server(port):
     views = {"/" + name: page(name, replay=False) for name in VIEWS}
     server = ThreadingHTTPServer(("127.0.0.1", port), Source)
-    server.feed = WindFeed()
+    server.sample = Sample()
     server.views = {**views, "/": views["/wind"]}
     return server
 
@@ -98,7 +103,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--export", type=Path, metavar="NEW_DIRECTORY",
-                      help="write five offline Browser Sources and their shared artwork")
+                      help=f"write {len(VIEWS)} offline Browser Sources and their shared artwork")
     mode.add_argument("--live", action="store_true", help="poll NOAA once a minute")
     parser.add_argument("--port", type=int, default=8766, help="loopback port for live mode")
     args = parser.parse_args(argv)
@@ -116,6 +121,7 @@ def main(argv=None):
         worker = threading.Thread(target=poll, args=(server, stop), daemon=True)
         worker.start()
         try:
+            print(f"Browser Source health at http://127.0.0.1:{server.server_port}/health.json", flush=True)
             for name in VIEWS:
                 print(f"http://127.0.0.1:{server.server_port}/{name}", flush=True)
             server.serve_forever()

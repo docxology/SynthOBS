@@ -12,6 +12,7 @@ from synthobs.broadcast import WindFeed, wind_reading
 from synthobs.engine import SynthEngine
 from synthobs.gateway import gateway_filter
 from synthobs.swo import SolarWavefieldOscillator
+from synthobs_stream.health import Sample
 from synthobs_stream.__main__ import ASSETS, CAPTURE, VIEWS, local_server, main, page
 
 ROWS = json.loads(ASSETS.joinpath("replay.json").read_bytes())
@@ -112,6 +113,11 @@ def test_export_is_local_and_never_replaces_a_directory(tmp_path):
     assert {p.name for p in dest.iterdir()} == {"eclipse.png", *(v+".html" for v in VIEWS)}
     for name in VIEWS:
         raw = (dest / (name + ".html")).read_bytes()
+        if name in ("standby","closing"):
+            assert b"416.7" not in raw and raw == page(name, replay=False)
+            if name == "closing":
+                assert b"NOAA SWPC" in raw and b"<script" not in raw
+            continue
         assert b'"status":"replay"' in raw and b'__INITIAL__' not in raw
         assert b"https://" not in raw and b"416.7" in raw
         assert b"416.7" not in page(name, replay=False)
@@ -137,6 +143,25 @@ def test_loopback_is_read_only_with_no_archived_fallback():
                     conn.close()
 
             assert json.loads(request("/state.json", 200)) == {"status": "waiting"}
+            assert json.loads(request("/health.json", 200))["reason"] == "starting"
+            request("/health.json", 403, Host="other.example")
+            request("/health.json", 501, method="POST")
+            assert request("/closing", 200) == page("closing", replay=True)
+            sample = Sample().accept(ROWS, CAPTURE, 100)
+            state, health = sample.snapshot(CAPTURE, 150)
+            assert state["expiresIn"] == health["expiresIn"] == 40
+            assert health["samples"] == 61 and health["status"] == "current"
+            for delta, tick, reason in [(0,190,"poll_expired"),(600,101,"observation_expired"),
+                                        (-1,101,"clock"),(0,99,"clock")]:
+                state, health = sample.snapshot(CAPTURE+timedelta(seconds=delta),tick)
+                assert state["status"] == health["status"] == "hold"
+                assert health["reason"] == reason and health["expiresIn"] == 0
+            _, suspended = sample.snapshot(CAPTURE+timedelta(seconds=100),102)
+            assert suspended["reason"] == "poll_expired" and suspended["pollAge"] == 100
+            server.sample = sample.accept(None, CAPTURE, 120)
+            info = json.loads(request("/health.json",200))
+            assert info["reason"] == "poll_failed" and info["samples"] == 61
+            assert json.loads(request("/state.json",200))["status"] == info["status"] == "hold"
             assert request("/wind", 200) == request("/", 200)
             assert request("/eclipse.png", 200).startswith(b"\x89PNG")
             request("/replay.json", 404)
