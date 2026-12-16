@@ -493,9 +493,8 @@ def parse_noaa_plasma_series(
 
     Accepts the current ``rtsw_wind_1m.json`` object feed, returns chronological
     parallel lists, and drops malformed, inactive, stale, non-finite, or
-    non-positive-speed rows. ``max_age_s`` and ``now`` use the same freshness
-    contract as :func:`parse_noaa_solar_wind`, so the native parser and the Python
-    source of truth make the same current-record decision.
+    non-positive-speed rows. History includes only points in the interval
+    from now minus max_age_s through now. It does not establish live freshness.
     """
     data = _decode(data, "plasma series")
     if not isinstance(data, list) or not data or not all(isinstance(row, dict) for row in data):
@@ -508,7 +507,7 @@ def parse_noaa_plasma_series(
 
     for observed, record in sorted(_active_plasma_records(data), key=lambda item: item[0]):
         age = (comparison_now - observed).total_seconds()
-        if age > window or age < -window:
+        if not 0 <= age <= window:
             continue
         d = _plasma_record_float(record, "proton_density")
         s = _plasma_record_float(record, "proton_speed")

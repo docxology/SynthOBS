@@ -150,44 +150,51 @@ static const char *synthobs_json_object_end(const char *obj)
 	return obj ? strchr(obj, '}') : NULL;
 }
 
+/* Flat NOAA records only. Require exactly one colon and a complete value. */
+static const char *synthobs_json_value(const char *obj, const char *oend, const char *key)
+{
+	if (!obj || !oend || !key)
+		return NULL;
+	char needle[64];
+	int len = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (len <= 0 || (size_t)len >= sizeof(needle))
+		return NULL;
+	const char *p = strstr(obj, needle);
+	if (!p || p >= oend || oend - p < len)
+		return NULL;
+	p += len;
+	p += strspn(p, " \r\n\t");
+	if (p >= oend || *p++ != ':')
+		return NULL;
+	p += strspn(p, " \r\n\t");
+	return p < oend ? p : NULL;
+}
+
+static bool synthobs_json_value_end(const char *p, const char *oend)
+{
+	p += strspn(p, " \r\n\t");
+	return p == oend || (p < oend && *p == ',');
+}
+
 static int synthobs_json_string_field(const char *obj, const char *oend, const char *key,
 					     char *out, size_t outsz)
 {
-	if (!obj || !oend || !key || !out || outsz == 0)
+	const char *p = synthobs_json_value(obj, oend, key);
+	if (!p || !out || outsz == 0 || *p++ != '"')
 		return 0;
-	char needle[64];
-	snprintf(needle, sizeof(needle), "\"%s\"", key);
-	const char *p = strstr(obj, needle);
-	if (!p || p > oend)
-		return 0;
-	p += strlen(needle);
-	while (*p && p < oend && (*p == ':' || *p == ' ' || *p == '\t'))
-		p++;
-	if (*p != '"')
-		return 0;
-	p++;
 	size_t n = 0;
 	while (p < oend && *p && *p != '"' && n + 1 < outsz)
 		out[n++] = *p++;
 	out[n] = '\0';
-	return n > 0 && p <= oend && *p == '"';
+	return n > 0 && p < oend && *p == '"' && synthobs_json_value_end(p + 1, oend);
 }
 
 static int synthobs_json_number_field(const char *obj, const char *oend, const char *key,
 					      float *out)
 {
-	if (!obj || !oend || !key || !out)
+	const char *p = synthobs_json_value(obj, oend, key);
+	if (!p || !out)
 		return 0;
-	char needle[64];
-	snprintf(needle, sizeof(needle), "\"%s\"", key);
-	const char *p = strstr(obj, needle);
-	if (!p || p > oend)
-		return 0;
-	p += strlen(needle);
-	p += strspn(p, " \r\n\t");
-	if (p >= oend || *p++ != ':')
-		return 0;
-	p += strspn(p, " \r\n\t");
 	bool quoted = *p == '"';
 	if (quoted)
 		p++;
@@ -197,8 +204,7 @@ static int synthobs_json_number_field(const char *obj, const char *oend, const c
 		return 0;
 	if (quoted && (end >= oend || *end++ != '"'))
 		return 0;
-	end += strspn(end, " \r\n\t");
-	if (end > oend || (end != oend && *end != ','))
+	if (!synthobs_json_value_end(end, oend))
 		return 0;
 	*out = value;
 	return 1;
@@ -207,22 +213,9 @@ static int synthobs_json_number_field(const char *obj, const char *oend, const c
 static int synthobs_json_bool_field_is_true(const char *obj, const char *oend,
 						 const char *key)
 {
-	if (!obj || !oend || !key)
-		return 0;
-	char needle[64];
-	snprintf(needle, sizeof(needle), "\"%s\"", key);
-	const char *p = strstr(obj, needle);
-	if (!p || p > oend)
-		return 0;
-	p += strlen(needle);
-	while (*p && p < oend && (*p == ':' || *p == ' ' || *p == '\t'))
-		p++;
-	if (oend - p < 4 || strncmp(p, "true", 4) != 0)
-		return 0;
-	p += 4;
-	while (p < oend && strchr(" \t\r\n", *p))
-		p++;
-	return p == oend || *p == ',';
+	const char *p = synthobs_json_value(obj, oend, key);
+	return p && oend - p >= 4 && strncmp(p, "true", 4) == 0 &&
+	       synthobs_json_value_end(p + 4, oend);
 }
 
 static float synthobs_extract_rtsw_wind_observation(const char *json, double max_age_seconds,
@@ -275,6 +268,7 @@ static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, f
 	    max_age_seconds < 0.0)
 		return 0;
 	int n = 0;
+	const double now = (double)time(NULL);
 	double times[256];
 	if (max > (int)(sizeof(times) / sizeof(times[0])))
 		max = (int)(sizeof(times) / sizeof(times[0]));
@@ -293,7 +287,7 @@ static int synthobs_parse_rtsw_plasma_series(const char *json, float *density, f
 		    synthobs_json_number_field(p, oend, "proton_temperature", &t) && s > 0.0f &&
 		    isfinite(d) && isfinite(s) && isfinite(t) &&
 		    synthobs_parse_timestamp(time_tag, &observed) &&
-		    synthobs_observation_is_fresh(observed, max_age_seconds)) {
+		    observed <= now && now - observed <= max_age_seconds) {
 			int insert_at = n;
 			while (insert_at > 0 && times[insert_at - 1] > observed) {
 				times[insert_at] = times[insert_at - 1];
