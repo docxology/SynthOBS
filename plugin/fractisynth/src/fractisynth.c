@@ -703,8 +703,8 @@ static void *telemetry_thread_fn(void *arg)
 			blog(LOG_WARNING, "[fractisynth] HOLD flux=%.1f regions=%d wind=%s, observed UTC seconds %.0f/%.0f/%.0f",
 			     flux, spots, wind_ok ? "current" : "held", flux_at, regions_at, wind_at);
 
-		/* Store the FULL plasma series for the realtime solar-data graphs. */
-		if (wind_json && wind_ok) {
+		/* History can still be valid after the live calibration expires. */
+		if (wind_json) {
 			static float dens[SERIES_MAX], spd[SERIES_MAX], tmp[SERIES_MAX];
 			int sn = parse_plasma_series(wind_json, dens, spd, tmp, SERIES_MAX);
 			if (sn > 1) {

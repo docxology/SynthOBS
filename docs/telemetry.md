@@ -72,7 +72,9 @@ monotonic and wall clocks. A failure, time reversal or expired input removes
 the verified status and suppresses the provenance strip. Valid wind can still
 update the phase when amplitude inputs fail. The HUD shows its observation
 time and labels retained wind as held. The three-hour native plasma graph
-window controls history length only. Generic Python payload helpers keep
+window controls history length only. For example, an eleven-minute delay holds
+calibration while valid measurements still update the graph. Both the native
+and Python history parsers exclude future observations. Generic Python payload helpers keep
 their configurable age windows. The current Browser Source separately
 enforces the ten-minute wind limit and 90-second polling limit.
 
