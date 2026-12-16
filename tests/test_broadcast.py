@@ -127,34 +127,52 @@ def test_export_is_local_and_never_replaces_a_directory(tmp_path):
         page("state", replay=True)
 
 
-def test_loopback_is_read_only_with_no_archived_fallback(monkeypatch):
-    from synthobs_stream import reader
-
+def test_loopback_is_read_only_with_no_archived_fallback(monkeypatch, httpserver):
     from threading import Event
-    from synthobs_stream.__main__ import poll
+    from time import monotonic, sleep
+    from werkzeug.wrappers import Response
+    from synthobs_stream import reader
+    from synthobs_stream.__main__ import poll, utcnow
 
-    # A response that finishes during shutdown must not publish a new sample.
     stop = Event()
-    def late_response(*args, **kwargs):
-        stop.set()
-        return None, ROWS
 
+    def late_response(request):
+        stop.set()
+        return Response(json.dumps(ROWS), mimetype="application/json")
+
+    # Exercise real HTTP even when shutdown occurs before the response arrives.
+    httpserver.expect_oneshot_request("/late").respond_with_handler(late_response)
+    monkeypatch.setattr("synthobs_stream.__main__.NOAA_SOLAR_WIND_URL", httpserver.url_for("/late"))
     with local_server(0) as closing:
         initial = closing.sample
-        monkeypatch.setattr("synthobs_stream.__main__._http_get", late_response)
-        poll(closing, stop)
-        assert closing.sample is initial
+        worker = Thread(target=poll, args=(closing, stop), daemon=True)
+        worker.start()
+        try:
+            assert stop.wait(4)
+        finally:
+            stop.set()
+            worker.join(9)
+        assert not worker.is_alive() and closing.sample is initial
 
-    # Exercise the embedded server with no upstream connection.
-    monkeypatch.setattr("synthobs_stream.__main__.poll", lambda server, stop: stop.wait(5))
+    offset = utcnow() - CAPTURE
+    current = [{**row, "time_tag": (t._plasma_record_time(row) + offset).isoformat()}
+               for row in ROWS]
+    httpserver.expect_oneshot_request("/wind").respond_with_json(current)
+    monkeypatch.setattr("synthobs_stream.__main__.NOAA_SOLAR_WIND_URL", httpserver.url_for("/wind"))
     with reader(0) as owned:
         port = owned.server_port
         with pytest.raises(OSError), reader(port):
             pytest.fail("A second reader took the same address")
+        deadline = monotonic() + 4
+        while owned.sample.tick is None and monotonic() < deadline:
+            sleep(0.01)
+        assert owned.sample.feed.last.speed == 416.7
         client = HTTPConnection(*owned.server_address, timeout=3)
         try:
             client.request("GET", "/health.json")
-            assert json.loads(client.getresponse().read())["reason"] == "starting"
+            assert json.loads(client.getresponse().read())["reason"] == "fresh"
+            client.request("GET", "/state.json")
+            assert json.loads(client.getresponse().read())["speed"] == 416.7
         finally:
             client.close()
     with local_server(port) as reopened:
