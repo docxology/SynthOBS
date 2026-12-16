@@ -174,8 +174,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
 	<key>CFBundleIdentifier</key><string>institute.activeinference.fractisynth</string>
 	<key>CFBundleName</key><string>FractiSynth</string>
 	<key>CFBundlePackageType</key><string>BNDL</string>
-	<key>CFBundleShortVersionString</key><string>1.619.1</string>
-	<key>CFBundleVersion</key><string>1.619.1</string>
+	<key>CFBundleShortVersionString</key><string>1.619.2</string>
+	<key>CFBundleVersion</key><string>1.619.2</string>
 	<key>LSMinimumSystemVersion</key><string>11.0</string>
 </dict>
 </plist>

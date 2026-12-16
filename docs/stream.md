@@ -2,6 +2,12 @@
 
 A host can rehearse the entire 18-minute show offline, then substitute current solar wind in an idle OBS collection. The Python graphics, native FractiSynth sources and FourCast controls are independent. Choose one source for each picture.
 
+## Monitor render load
+
+In OBS Stats compare the **change** in frames missed due to rendering lag over the same interval with standby and with the telemetry scene. Include a pass with the dashboard visible. A cumulative total alone cannot show whether the current scene is keeping up.
+
+FractiSynth 1.619.2 reuses the last uploaded telemetry and graph textures between updates. Idle charts repaint twice per second, audio text up to ten times per second. Markers and the procedural shader feeds retain the OBS frame cadence. Each HUD draw still checks freshness before using the cache. An expired observation or failed poll removes the signed strip immediately.
+
 ## Browser Sources
 
 From this source checkout, run the following command with Python 3.11 or newer. A wheel installation also provides the `synthobs-stream` command directly.
@@ -38,6 +44,14 @@ For a running reader on the default port, inspect one small report with `curl --
 Version 1 reports `observed` and `checked` in UTC, `samples`, and `observationAge`, `pollAge` and `expiresIn` in seconds. A missing clock or observation has a null age. A current response requires a valid poll within 90 seconds and an observation younger than 600 seconds. The reported poll age uses the larger of elapsed monotonic time and UTC delay, so the same limit also covers a machine that slept between polls. The native FractiSynth dock independently checks wind, flux and active regions. A disagreement calls for comparing inputs and timestamps before taking the scene. The health report cannot establish broadcast or ingest state.
 
 ### Using current measurements throughout a rundown
+
+With SynthOBS 1.619.2 and FourCast 0.7.1 installed in the same environment, use
+`fourcast --mode test --example synthobs-current --solar-reader`. This starts
+one loopback reader, supplies the Browser Sources and shows its observation
+time in the desk. Closing the bridge releases its listener. Stop any standalone
+reader first. A port conflict aborts startup. The embedded Python API is
+`with synthobs_stream.reader() as server:` and exposes the same immutable
+`server.sample` as the HTTP routes.
 
 Keep the original replay scenes. Make separate scenes using the local
 `/opening`, `/wind`, `/phase` and `/lower` views. Bind a second copy of the
