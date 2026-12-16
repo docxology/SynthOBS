@@ -9,7 +9,7 @@
 
 ## Stream tools in the development tree
 
-[The solar-wind show](stream.md) adds five OBS Browser Sources and an offline FourCast example. The obspython bridge now runs commands on request. Native HUD, dock and provenance freshness are tracked separately from the last verified DSP values. OBS 32.1.2 captures describe the earlier release. A new native build alone does not establish host behavior.
+[The solar-wind show](stream.md) adds six OBS Browser Sources, including script-free closing credits, and an offline FourCast example. The obspython bridge now runs commands on request. Native HUD, dock and provenance freshness are tracked separately from the last verified DSP values. OBS 32.1.2 captures describe the earlier release. A new native build alone does not establish host behavior.
 
 Status legend: ✅ shipped · 🚧 in progress · 📋 planned
 

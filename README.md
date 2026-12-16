@@ -100,7 +100,7 @@ flowchart LR
 
 ## Put solar wind on a stream
 
-Build a local OBS Browser Source with the Python standard library. The five views include a title, a speed trace, modeled phase and lock, a transparent lower third and a standby slate.
+Build a local OBS Browser Source with the Python standard library. The six views include a title, a speed trace, modeled phase and lock, a transparent lower third, a standby slate and script-free closing credits.
 
 ```sh
 uv run --locked synthobs-stream --export solar-show
