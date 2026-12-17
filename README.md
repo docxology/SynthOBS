@@ -108,6 +108,10 @@ uv run --locked synthobs-stream --export solar-show
 
 Open `solar-show/wind.html` to rehearse a recorded hour. For current data run `uv run --locked synthobs-stream --live` and open `http://127.0.0.1:8766/wind`. The service reads NOAA once a minute. OBS credentials and the native plugin are optional for the rest of the project and unused by these pages.
 
+**[Watch Within the Wind on YouTube](https://youtu.be/8RNEMBwJDHw)** · 10 minutes · English captions · CC BY
+
+Daniel Ari Friedman follows two NOAA observations through the SynthOBS phase dial and a FourCast rehearsal in OBS Studio. The wind slows, but the lock score rises. [See the calculation at 03:30](https://youtu.be/8RNEMBwJDHw?t=210).
+
 [Follow the 18-minute FourCast show](docs/stream.md) · [FourCast project](https://github.com/docxology/fourcast)
 
 ## Test

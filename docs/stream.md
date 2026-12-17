@@ -2,6 +2,18 @@
 
 A host can rehearse the entire 18-minute show offline, then substitute current solar wind in an idle OBS collection. The Python graphics, native FractiSynth sources and FourCast controls are independent. Choose one source for each picture.
 
+## Watch Within the Wind
+
+[Within the Wind](https://youtu.be/8RNEMBwJDHw) is a ten-minute narrated film by Daniel Ari Friedman (CC BY). Try these three moments before rehearsing the show.
+
+| Film time | What to look for |
+| --- | --- |
+| [03:30](https://youtu.be/8RNEMBwJDHw?t=210) | Turn 396.6 km/s into an angle. Compare the measured speed with the lock score SynthOBS calculates. |
+| [06:00](https://youtu.be/8RNEMBwJDHw?t=360) | Watch a simulated missed poll. A held reading keeps its timestamp. A first connection has no previous reading to show. |
+| [08:00](https://youtu.be/8RNEMBwJDHw?t=480) | Count the nested Program monitors as the film plays inside the recorded FourCast desk. |
+
+The [FourCast screening guide](https://github.com/docxology/fourcast/tree/main/examples/within-the-wind) includes the transcript, downloadable film and a separate 15-minute agenda for a screening with discussion.
+
 ## Monitor render load
 
 In OBS Stats compare the **change** in frames missed due to rendering lag over the same interval with standby and with the telemetry scene. Include a pass with the dashboard visible. A cumulative total alone cannot show whether the current scene is keeping up.
