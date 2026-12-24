@@ -11,18 +11,50 @@ import hashlib
 import json
 import re
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
-from scripts.generate_figures import CONTEXTUAL_ASSETS, FIGURE_FILES, FIGURE_SOURCES, PUBLICATION_FIGURES
+import pytest
+
+from scripts.generate_figures import (
+    ARCHITECTURE_BASELINE_LABEL,
+    CONTEXTUAL_ASSETS,
+    FIGURE_FILES,
+    FIGURE_SOURCES,
+    PARITY_BASELINE_LABEL,
+    PUBLICATION_FIGURES,
+)
 from scripts.obs_scenario_probe import _image_content_gate, _png_to_rgba_bytes
+from scripts.project_baseline import BASELINE_COVERAGE_PERCENT, BASELINE_TEST_COUNT
 from scripts.verify_provenance_strip import record_summary, verify_png
 from synthobs.scholarship import validate_scholarship_ledger
 from synthobs.verification import score_audio_meter_delta
 
 ROOT = Path(__file__).resolve().parents[1]
-CURRENT_TEST_COUNT = "1265"
-CURRENT_COVERAGE = "95.13"
+CURRENT_TEST_COUNT = BASELINE_TEST_COUNT
+CURRENT_COVERAGE = BASELINE_COVERAGE_PERCENT
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _ensure_figure_outputs() -> None:
+    """Generate figures once on a clean checkout so doc contracts are self-contained."""
+    figure_dir = ROOT / "output" / "figures"
+    required = (
+        figure_dir / "figure_manifest.json",
+        figure_dir / "figure_registry.json",
+    )
+    if all(path.is_file() for path in required):
+        return
+    if figure_dir.exists() and any(figure_dir.iterdir()):
+        # A partial/stale output tree is a real contract violation; let the tests fail.
+        return
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "generate_figures.py")],
+        cwd=str(ROOT),
+        check=True,
+        timeout=300,
+    )
 
 
 def test_engine_is_stdlib_only() -> None:
@@ -369,6 +401,7 @@ def test_current_status_docs_do_not_contain_stale_baselines() -> None:
         "1132-test",
         "1132 passed",
         "1132 passing",
+        "1257 tests",
         "94.70",
         "94.85",
         "97.86",
@@ -414,6 +447,80 @@ def test_current_status_docs_pin_live_suite_baseline() -> None:
         text = path.read_text(encoding="utf-8")
         assert headline_count.search(text), f"{path.relative_to(ROOT)} missing current test count"
         assert CURRENT_COVERAGE in text, f"{path.relative_to(ROOT)} missing current coverage"
+
+
+def test_generated_figure_labels_follow_the_measured_baseline() -> None:
+    for label in (ARCHITECTURE_BASELINE_LABEL, PARITY_BASELINE_LABEL):
+        assert f"{CURRENT_TEST_COUNT} tests" in label
+        assert f"{CURRENT_COVERAGE}%" in label
+
+
+def test_ci_agents_docs_describe_all_three_jobs_and_pinned_uv() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    agents_docs = [
+        (ROOT / ".github" / "AGENTS.md").read_text(encoding="utf-8"),
+        (ROOT / ".github" / "workflows" / "AGENTS.md").read_text(encoding="utf-8"),
+    ]
+    for job in ("engine", "native-parser", "native-build"):
+        assert f"  {job}:" in workflow
+        for doc in agents_docs:
+            assert job in doc
+    assert 'version: "0.14.0"' in workflow
+    assert "uv sync --locked --extra dev" in workflow
+    for doc in agents_docs:
+        assert "0.14.0" in doc
+        assert "--locked" in doc
+
+
+def test_local_native_build_pins_simde_to_ci_revision() -> None:
+    build = (ROOT / "plugin" / "fractisynth" / "build.sh").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    match = re.search(r'SIMDE_TAG:\s*"([^"]+)"', workflow)
+    assert match is not None
+    ci_tag = match.group(1)
+    assert f'SIMDE_TAG="${{SIMDE_TAG:-{ci_tag}}}"' in build
+    assert 'git clone --depth 1 --branch "$SIMDE_TAG"' in build
+    assert "rev-parse HEAD" in build
+    doc = (ROOT / "docs" / "build-and-install.md").read_text(encoding="utf-8")
+    assert ci_tag in doc
+    assert "SIMDE_TAG" in doc
+
+
+def test_native_docs_match_source_and_bundle_version() -> None:
+    source = (ROOT / "plugin" / "fractisynth" / "src" / "fractisynth.c").read_text(encoding="utf-8")
+    build = (ROOT / "plugin" / "fractisynth" / "build.sh").read_text(encoding="utf-8")
+    doc = (ROOT / "docs" / "native-plugin.md").read_text(encoding="utf-8")
+    install_doc = (ROOT / "docs" / "build-and-install.md").read_text(encoding="utf-8")
+
+    line_count = source.count("\n")
+    assert f"({line_count} lines)" in doc
+    timeout = re.search(r"CURLOPT_TIMEOUT,\s*(\d+)L", source)
+    connect_timeout = re.search(r"CURLOPT_CONNECTTIMEOUT,\s*(\d+)L", source)
+    assert timeout and connect_timeout
+    assert f"CURLOPT_TIMEOUT={timeout.group(1)}" in doc
+    assert f"CURLOPT_CONNECTTIMEOUT={connect_timeout.group(1)}" in doc
+
+    version = re.search(
+        r"<key>CFBundleShortVersionString</key><string>([^<]+)</string>", build
+    )
+    assert version is not None
+    assert f"version `{version.group(1)}`" in install_doc
+
+
+def test_engine_module_inventory_matches_readme_and_architecture() -> None:
+    modules = sorted(
+        path.stem for path in (ROOT / "src" / "synthobs").glob("*.py") if path.name != "__init__.py"
+    )
+    assert len(modules) == 18
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    architecture = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    assert "18 public modules" in readme
+    assert "Eighteen" in architecture
+    for module in modules:
+        assert f"{module}.py" in architecture
+        assert module in readme
+    assert (ROOT / "docs" / "history" / "ISA.md").is_file()
+    assert "docs/history/ISA.md" in readme
 
 
 def test_documented_test_count_matches_real_collection() -> None:

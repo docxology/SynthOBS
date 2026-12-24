@@ -23,7 +23,7 @@ def _bib_keys(bib_text: str) -> set[str]:
 
 
 def validate_scholarship_ledger(
-    data: dict[str, Any],
+    data: Any,
     bib_text: str,
     path_exists: Callable[[str], bool],
 ) -> dict[str, Any]:
@@ -34,7 +34,11 @@ def validate_scholarship_ledger(
     whether it exists in the audited checkout.
     """
     errors: list[str] = []
-    if data.get("schema") != LEDGER_SCHEMA:
+    if not isinstance(data, dict):
+        errors.append("scholarship ledger must be a JSON object")
+        data = {}
+    schema = data.get("schema")
+    if schema != LEDGER_SCHEMA:
         errors.append("unexpected scholarship ledger schema")
     sources = data.get("sources")
     claims = data.get("claims")
@@ -47,8 +51,12 @@ def validate_scholarship_ledger(
 
     bib_keys = _bib_keys(bib_text)
     source_keys: set[str] = set()
+    mapped_ids: set[str] = set()
     for source in sources:
-        key = source.get("key") if isinstance(source, dict) else None
+        if not isinstance(source, dict):
+            errors.append("source is not an object")
+            continue
+        key = source.get("key")
         if not isinstance(key, str) or not key or key in source_keys:
             errors.append(f"source key is missing or duplicated: {key!r}")
             continue
@@ -60,8 +68,13 @@ def validate_scholarship_ledger(
             errors.append(f"source {key!r} has no absolute URL")
         elif url not in bib_text:
             errors.append(f"source {key!r} URL is not recorded in references.bib")
-        if not isinstance(source.get("supports"), list) or not source["supports"]:
+        supports = source.get("supports")
+        if not isinstance(supports, list) or not supports:
             errors.append(f"source {key!r} has no claim mapping")
+        elif not all(isinstance(claim_id, str) and claim_id for claim_id in supports):
+            errors.append(f"source {key!r} has an invalid claim mapping")
+        else:
+            mapped_ids.update(supports)
 
     claim_ids: set[str] = set()
     for claim in claims:
@@ -73,9 +86,17 @@ def validate_scholarship_ledger(
             errors.append(f"claim id is missing or duplicated: {claim_id!r}")
         else:
             claim_ids.add(claim_id)
-        for source_key in claim.get("sources", []):
-            if source_key not in source_keys:
-                errors.append(f"claim {claim_id!r} references unknown source {source_key!r}")
+        claim_sources = claim.get("sources", [])
+        if not isinstance(claim_sources, list):
+            errors.append(f"claim {claim_id!r} sources must be a list")
+        else:
+            for source_key in claim_sources:
+                if not isinstance(source_key, str):
+                    errors.append(
+                        f"claim {claim_id!r} has an invalid source reference {source_key!r}"
+                    )
+                elif source_key not in source_keys:
+                    errors.append(f"claim {claim_id!r} references unknown source {source_key!r}")
         for field in ("source_of_truth", "tests", "artifacts"):
             paths = claim.get(field)
             if not isinstance(paths, list) or not paths:
@@ -88,12 +109,11 @@ def validate_scholarship_ledger(
                 if not path_exists(raw_path):
                     errors.append(f"claim {claim_id!r} points to missing {field} path {raw_path!r}")
 
-    mapped_ids = {claim_id for source in sources for claim_id in source.get("supports", [])}
     if mapped_ids != claim_ids:
         errors.append(f"source/claim mapping mismatch: unmapped={sorted(claim_ids - mapped_ids)}")
 
     return {
-        "schema": data.get("schema"),
+        "schema": schema,
         "passed": not errors,
         "source_count": len(sources),
         "claim_count": len(claims),

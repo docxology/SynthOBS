@@ -38,9 +38,16 @@ matplotlib.use("Agg")
 import matplotlib.patches as mpatches  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 
-_SRC = Path(__file__).resolve().parents[1] / "src"
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
+for _path in (_ROOT, _SRC):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+from scripts.project_baseline import (  # noqa: E402
+    BASELINE_COVERAGE_PERCENT,
+    BASELINE_TEST_COUNT,
+)
 
 from synthobs import (  # noqa: E402
     DEFAULT_SOLAR_WIND_KMS,
@@ -51,6 +58,13 @@ from synthobs import (  # noqa: E402
     gateway_filter,
     golden_spiral_points,
     phi_soft_limit,
+)
+
+ARCHITECTURE_BASELINE_LABEL = (
+    f"{BASELINE_TEST_COUNT} tests · {BASELINE_COVERAGE_PERCENT}% src coverage"
+)
+PARITY_BASELINE_LABEL = (
+    f"{BASELINE_TEST_COUNT} tests · {BASELINE_COVERAGE_PERCENT}% coverage · native build · live OBS"
 )
 
 # Mid-century palette from the blueprint §3.3.
@@ -473,7 +487,7 @@ def fig_architecture(outdir: Path) -> Path:
         ax,
         [
             "3 layers · 1 source-of-truth engine",
-            "1257 tests · 95.13% src coverage",
+            ARCHITECTURE_BASELINE_LABEL,
             "live target: OBS 32.1.2",
         ],
         xy=(0.02, 0.64),
@@ -658,7 +672,7 @@ def fig_parity_bridge(outdir: Path) -> Path:
         [
             "φ pin: ≥9 significant digits",
             "K_EGS pin: < 1e−6 tolerance",
-            "1257 tests · 95.13% coverage · native build · live OBS",
+            PARITY_BASELINE_LABEL,
         ],
         xy=(0.02, 0.84),
         facecolor=LINEN,

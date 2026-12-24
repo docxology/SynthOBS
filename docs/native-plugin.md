@@ -4,11 +4,11 @@
 against `libobs`. It is the production transducer: an OBS-bound implementation of
 the tested Python contracts, **verified to load and run live in OBS 32.1.2**. This
 page documents its structure, the three filters, console source, telemetry thread, and lifecycle.
-The Python source-of-truth baseline is 1265 tests at 95.13% coverage; native acceptance
+The Python source-of-truth baseline is 1279 tests at 95.86% coverage; native acceptance
 is reported separately through the live OBS gates below.
 
 Source: [`plugin/fractisynth/src/fractisynth.c`](../plugin/fractisynth/src/fractisynth.c)
-(≈2100 lines). Effects: `data/fractisynth.effect` and
+(2516 lines). Effects: `data/fractisynth.effect` and
 `data/fractisynth_console.effect`. Build: `CMakeLists.txt` + `build.sh`.
 
 ## What it registers
@@ -141,9 +141,10 @@ adversarial (cross-vendor) review of the exact paths a live smoke-load cannot ex
 | Hazard | Protection |
 | --- | --- |
 | `pthread_join` blocking on a stalled NOAA socket at unload | a libcurl `XFERINFOFUNCTION` abort callback cancels any in-flight transfer the instant the shutdown flag clears |
-| Unbounded DNS / connect on a multithreaded host | `CURLOPT_NOSIGNAL=1` + `CURLOPT_CONNECTTIMEOUT=5` + `CURLOPT_TIMEOUT=10` |
+| Unbounded DNS / connect on a multithreaded host | `CURLOPT_NOSIGNAL=1` + `CURLOPT_CONNECTTIMEOUT=12` + `CURLOPT_TIMEOUT=25` |
+| Unbounded upstream response body in the OBS process | `curl_write_cb` aborts any response over 8 MiB (`CURLOPT_MAXFILESIZE_LARGE` is also set); the partial buffer is freed and the poll holds state |
 | `curl_global_init` from a worker thread (not thread-safe) | moved to `obs_module_load` / `obs_module_unload`, once, on the load thread |
-| Second blocking fetch during shutdown | the worker checks the shutdown flag between the two fetches and skips the second |
+| Subsequent blocking fetches during shutdown | the worker checks the shutdown flag before each of the four subsequent fetches and skips any that remain |
 | Joining an indeterminate `pthread_t` if spawn failed | a `g_thread_started` flag gates the join; `pthread_create`'s return is checked |
 | Torn cross-thread shutdown flag | `atomic_bool` with `atomic_load`/`atomic_store` |
 
@@ -184,7 +185,7 @@ The C plugin is not a second source of truth. The φ literal, the SWO formula
 (`φ · flux/spots`), the fail-closed rule, and the soft-limiter curve are the declared
 contracts shared with [`src/synthobs`](../src/synthobs), and static/behavioral tests
 check those boundaries. When intended behavior is unclear, the Python engine and its
-1265-test suite are authoritative; the C plugin supplies the native OBS execution.
+1279-test suite are authoritative; the C plugin supplies the native OBS execution.
 
 The Telemetry HUD provenance strip can be checked from a captured PNG:
 

@@ -73,6 +73,8 @@ OBS_MODULE_USE_DEFAULT_LOCALE("fractisynth", "en-US")
 #define NOAA_XRAY_URL "https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"
 #define NOAA_KP_URL "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json"
 #define TELEMETRY_POLL_SECONDS 60
+/* Bound every telemetry body at the same 8 MiB ceiling as the Python client. */
+#define TELEMETRY_MAX_RESPONSE_BYTES (8 * 1024 * 1024)
 /* A minute plasma feed and three daily Penticton readings run on
  * different clocks. Never use the chart horizon to certify current wind. */
 #define POLL_TIMEOUT_SECONDS 90
@@ -411,6 +413,7 @@ static bool g_thread_started = false;       /* main-thread only: was the thread 
 struct curl_buffer {
 	char *data;
 	size_t len;
+	bool overflow;
 };
 
 /*
@@ -433,6 +436,13 @@ static size_t curl_write_cb(void *ptr, size_t size, size_t nmemb, void *userp)
 {
 	size_t total = size * nmemb;
 	struct curl_buffer *buf = (struct curl_buffer *)userp;
+	if (total > TELEMETRY_MAX_RESPONSE_BYTES ||
+	    buf->len > TELEMETRY_MAX_RESPONSE_BYTES - total) {
+		buf->overflow = true;
+		blog(LOG_WARNING, "[fractisynth] telemetry response exceeds %d bytes — aborting",
+		     TELEMETRY_MAX_RESPONSE_BYTES);
+		return 0; /* short count → libcurl aborts with CURLE_WRITE_ERROR */
+	}
 	char *grown = brealloc(buf->data, buf->len + total + 1);
 	if (!grown)
 		return 0;
@@ -450,10 +460,11 @@ static char *telemetry_http_get(const char *url)
 	if (!curl)
 		return NULL;
 
-	struct curl_buffer buf = {bzalloc(1), 0};
+	struct curl_buffer buf = {bzalloc(1), 0, false};
 	curl_easy_setopt(curl, CURLOPT_URL, url);
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write_cb);
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buf);
+	curl_easy_setopt(curl, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)TELEMETRY_MAX_RESPONSE_BYTES);
 	/* 25 s transfer: the GOES X-ray feed is ~160 KB and NOAA can be slow (the old
 	 * 10 s truncated it). 12 s connect: NOAA's TLS handshake intermittently exceeds
 	 * 5 s, which silently failed every fetch. Shutdown stays bounded by the XFERINFO
@@ -480,11 +491,12 @@ static char *telemetry_http_get(const char *url)
 	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
 	curl_easy_cleanup(curl);
 
-	if (res != CURLE_OK || http_code != 200) {
-		blog(LOG_WARNING, "[fractisynth] fetch failed: curl=%d (%s) http=%ld %zuB %s",
-		     res, curl_easy_strerror(res), http_code, buf.len, url);
+	if (res != CURLE_OK || http_code != 200 || buf.overflow) {
+		blog(LOG_WARNING, "[fractisynth] fetch failed: curl=%d (%s) http=%ld %zuB%s %s",
+		     res, curl_easy_strerror(res), http_code, buf.len,
+		     buf.overflow ? " oversize" : "", url);
 		bfree(buf.data);
-		return NULL; /* connectivity drop / non-200 → Hold State */
+		return NULL; /* connectivity drop / non-200 / oversize → Hold State */
 	}
 	return buf.data;
 }

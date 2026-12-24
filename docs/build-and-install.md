@@ -71,10 +71,10 @@ Step detail (numbers match the comment headers in `build.sh`):
 | # | Step | What it does |
 | --- | --- | --- |
 | — | **Resolve OBS version** | `defaults read OBS.app/Contents/Info.plist CFBundleShortVersionString` (e.g. `32.1.2`; falls back to `32.1.2`). Override the app location with `OBS_APP=/path/to/OBS.app`. |
-| 1 | **Fetch matching headers** | A sparse `libobs` checkout of `obs-studio` at that tag into `.obs-sdk/obs-studio`, plus header-only SIMDe into `.obs-sdk/simde`, plus a minimal generated `obsconfig.h`. Cached after the first run. |
+| 1 | **Fetch matching headers** | A sparse `libobs` checkout of `obs-studio` at that tag into `.obs-sdk/obs-studio`, plus header-only SIMDe `v0.8.4` (override with `SIMDE_TAG=<tag>`) into `.obs-sdk/simde`, plus a minimal generated `obsconfig.h`. The build logs the resolved SIMDe commit SHA. Cached after the first run. |
 | — | **Detect libcurl** | If `<curl/curl.h>` resolves, compiles with `-DHAVE_CURL` and links `-lcurl` (live telemetry thread). Release builds fail when libcurl is missing so the oscillator cannot silently ship uncalibrated. |
 | 2 | **Compile + link** | `clang -c … -fPIC -std=gnu11 -O2 -Wall`, then `clang -bundle … -framework libobs` with `-Wl,-undefined,dynamic_lookup`. |
-| 3 | **Assemble the bundle** | Builds `FractiSynth.plugin` (layout below), including the `Info.plist` with `CFBundleIdentifier institute.activeinference.fractisynth` and version `1.618.0`. |
+| 3 | **Assemble the bundle** | Builds `FractiSynth.plugin` (layout below), including the `Info.plist` with `CFBundleIdentifier institute.activeinference.fractisynth` and version `1.619.2`. |
 | 4 | **Ad-hoc sign** | `codesign --force --deep --sign -` so a hardened OBS will load a local dev plugin. |
 | 5 | **`--install`** | Copies the bundle to `~/Library/Application Support/obs-studio/plugins/FractiSynth.plugin`. |
 
@@ -85,7 +85,7 @@ Step detail (numbers match the comment headers in `build.sh`):
 The assembled bundle has this semantic structure:
 
 - `FractiSynth.plugin/Contents/`
-  - `Info.plist` — bundle identifier `institute.activeinference.fractisynth`, executable `FractiSynth`, version `1.618.0`.
+  - `Info.plist` — bundle identifier `institute.activeinference.fractisynth`, executable `FractiSynth`, version `1.619.2`.
   - `MacOS/FractiSynth` — linked bundle Mach-O.
   - `Resources/`
     - `locale/en-US.ini` — filter display-name strings.

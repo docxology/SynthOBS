@@ -17,6 +17,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 
 OBS_APP="${OBS_APP:-/Applications/OBS.app}"
+SIMDE_TAG="${SIMDE_TAG:-v0.8.4}"
 FW="$OBS_APP/Contents/Frameworks"
 SDK_DIR="$HERE/.obs-sdk"
 OBS_SRC="$SDK_DIR/obs-studio"
@@ -43,10 +44,12 @@ if [[ ! -f "$OBS_SRC/libobs/obs-module.h" ]]; then
 	git -C "$OBS_SRC" sparse-checkout set libobs frontend/api
 fi
 if [[ ! -f "$SIMDE_DIR/simde/x86/sse2.h" ]]; then
-	echo "==> Fetching SIMDe (header-only)"
+	echo "==> Fetching SIMDe @ $SIMDE_TAG (override with SIMDE_TAG=<tag>)"
 	rm -rf "$SIMDE_DIR"
-	git clone --depth 1 https://github.com/simd-everywhere/simde.git "$SIMDE_DIR"
+	git clone --depth 1 --branch "$SIMDE_TAG" \
+		https://github.com/simd-everywhere/simde.git "$SIMDE_DIR"
 fi
+echo "==> SIMDe $SIMDE_TAG @ $(git -C "$SIMDE_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
 # Minimal generated config header (normally produced by OBS's CMake).
 if [[ ! -f "$OBS_SRC/libobs/obsconfig.h" ]]; then
 	cat > "$OBS_SRC/libobs/obsconfig.h" <<'CFG'

@@ -228,6 +228,21 @@ def test_native_telemetry_freshness_and_latest_record_guards_are_pinned(c_source
     assert "timestamp_is_fresh(maxdate, REGIONS_MAX_AGE_SECONDS)" in c_source
 
 
+def test_native_telemetry_response_size_is_bounded(c_source: str) -> None:
+    # Parity with the Python client's 8 MiB response bound: an oversize upstream
+    # body must abort the transfer and fail closed instead of growing OBS heap.
+    assert "#define TELEMETRY_MAX_RESPONSE_BYTES (8 * 1024 * 1024)" in c_source
+    assert "CURLOPT_MAXFILESIZE_LARGE" in c_source
+    callback = c_source[
+        c_source.index("static size_t curl_write_cb") : c_source.index(
+            "/* Fetch a URL into a heap buffer"
+        )
+    ]
+    assert "TELEMETRY_MAX_RESPONSE_BYTES" in callback
+    assert "buf->overflow = true;" in callback
+    assert "return 0;" in callback
+    assert "if (res != CURLE_OK || http_code != 200 || buf.overflow)" in c_source
+    assert "bfree(buf.data);" in c_source
 
 
 def test_solar_graph_metric_time_axes_are_pinned(c_source: str) -> None:
