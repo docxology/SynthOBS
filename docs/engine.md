@@ -375,7 +375,9 @@ verify_authenticated_payload(payload, key) -> TelemetryRecord
 
 `TelemetryRecord` is the locked-overlay provenance record. It requires finite values,
 positive flux, positive solar-wind speed, `sunspots` in signed-int32 range,
-`lock_strength` in `[0, 1]`, and `observed_unix` in uint32 range. The wire format is a
+`lock_strength` in `[0, 1]`, and `observed_unix` in uint32 range. `observed_unix` is
+the NOAA observation time of the F10.7 flux sample (the primary SWO calibration
+input), never the local poll-completion or repaint time. The wire format is a
 fixed 24-byte little-endian record plus a 4-byte truncated SHA-256 checksum. LSB embed
 and extract functions raise `ProvenanceError` on malformed buffers, undersized frames,
 oversized payloads, checksum mismatch, or invalid recovered records.

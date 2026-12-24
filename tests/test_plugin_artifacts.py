@@ -125,6 +125,17 @@ def test_reads_shared_swo(c_source: str) -> None:  # ISC-59
     assert "system_phase_vector" in c_source
 
 
+def test_console_phase_gated_until_swo_calibration(c_source: str) -> None:
+    # Fail-closed: the uncalibrated console source must render zero phase, both
+    # at module init and on the reader side of fcv_video_render.
+    assert "static fractisynth_swo_t g_swo = {.system_phase_vector = 0.0f};" in c_source
+    start = c_source.index("static void fcv_video_render")
+    end = c_source.index("\nstatic ", start + 1)
+    body = c_source[start:end]
+    assert "if (!swo_read(&phase))" in body
+    assert "phase = 0.0f;" in body
+
+
 def test_phi_literal_matches_python(c_source: str) -> None:  # ISC-60
     # Load-bearing pin: PHI_C_LITERAL is the SINGLE source of the C φ constant, so the
     # C #define, the literal, and PHI all bind through one value. A bare hardcoded

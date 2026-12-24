@@ -108,7 +108,9 @@ class TelemetryRecord:
         solar_wind_kms: Solar wind speed in km/s. Must be finite.
         lock_strength: EGS gateway lock strength in ``[0, 1]``. Must be finite.
         phase_bias_rad: Gateway phase bias in radians. Must be finite.
-        observed_unix: Observation time, unsigned seconds since the Unix epoch.
+        observed_unix: Observation time of the F10.7 flux sample (the primary
+            SWO calibration input), unsigned seconds since the Unix epoch.
+            Never the poll completion or repaint time.
 
     Validation is fail-closed: any non-finite float, a non-positive ``flux``, a
     negative ``sunspots``, an out-of-range ``lock_strength``, or an

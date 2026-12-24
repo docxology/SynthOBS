@@ -112,7 +112,7 @@ typedef struct fractisynth_swo {
 	struct synthobs_poll wind_poll;
 } fractisynth_swo_t;
 
-static fractisynth_swo_t g_swo = {.system_phase_vector = 1.0f};
+static fractisynth_swo_t g_swo = {.system_phase_vector = 0.0f};
 static struct synthobs_poll g_primary_poll;
 static pthread_mutex_t g_swo_mutex = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int g_console_theme = 0; /* exported to the Qt dock; default Observatory */
@@ -2147,7 +2147,7 @@ static void fcv_render_hud(fractisynth_console_data_t *f)
 		uint8_t canon[24];
 		float ff = st.flux, wf = st.solar_wind_kms, lf = st.lock_strength, pf = st.wind_phase;
 		int32_t sp = st.sunspots;
-		uint32_t obs = acquired; /* poll completion time, never the repaint time */
+		uint32_t obs = flux_utc; /* F10.7 observation time, never poll completion */
 		memcpy(canon + 0, &ff, 4);
 		memcpy(canon + 4, &sp, 4);
 		memcpy(canon + 8, &wf, 4);
@@ -2297,7 +2297,8 @@ static void fcv_video_render(void *data, gs_effect_t *effect)
 
 	/* Live transducer state (fail-closed: zero until locked). */
 	float phase = 0.0f;
-	swo_read(&phase);
+	if (!swo_read(&phase))
+		phase = 0.0f;
 	float lock = 0.0f, wind_phase = 0.0f;
 	gateway_read(&lock, &wind_phase);
 	float audio_rms = 0.0f, audio_peak = 0.0f, audio_reactivity = 0.0f;

@@ -382,11 +382,12 @@ def _plasma_record_float(record: dict[str, Any], field: str) -> float | None:
 
 
 def _active_plasma_records(data: list[Any]) -> list[tuple[datetime, dict[str, Any]]]:
+    """Return rows whose ``active`` field is the JSON literal ``true``."""
     records: list[tuple[datetime, dict[str, Any]]] = []
     for record in data:
         if not isinstance(record, dict):
             continue
-        if record.get("active") is False:
+        if record.get("active") is not True:
             continue
         observed = _plasma_record_time(record)
         if observed is not None:
@@ -406,7 +407,8 @@ def parse_noaa_solar_wind(
     The SWPC feed is ``rtsw_wind_1m.json``: an array of objects with
     ``time_tag``, ``active``, ``proton_speed``, ``proton_density``, and
     ``proton_temperature``. The present reading is chosen by the maximum parsed
-    ``time_tag`` among active rows, never by array position.
+    ``time_tag`` among rows whose ``active`` field is the JSON literal ``true``,
+    never by array position.
     """
     data = _decode(data, "solar-wind payload")
     if not isinstance(data, list) or not data or not all(isinstance(row, dict) for row in data):

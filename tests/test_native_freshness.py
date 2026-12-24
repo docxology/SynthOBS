@@ -140,7 +140,7 @@ def test_held_and_frozen_snapshots_cannot_claim_live_status() -> None:
     dock = (NATIVE / "fractisynth_dock.cpp").read_text(encoding="utf-8")
     assert "bool current = fractisynth_read_telemetry(&st, &acquired, &wind_utc, &flux_utc, &wind_current)" in c
     assert "if (current && st.swo_calibrated && st.gateway_locked && st.flux > 0.0f)" in c
-    assert "uint32_t obs = acquired;" in c
+    assert "uint32_t obs = flux_utc;" in c
     assert "HOLD - PARTIAL OR STALE DATA" in c
     assert "LIVE NOAA SWPC" not in c
     assert "bool live = !m_freeze && current;" in dock

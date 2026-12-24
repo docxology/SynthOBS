@@ -13,6 +13,7 @@ from synthobs.telemetry import (
     TelemetryUnavailable,
     fetch_live_telemetry,
     parse_noaa_f107_flux,
+    parse_noaa_plasma_series,
     parse_noaa_solar_wind,
     telemetry_from_payload,
 )
@@ -249,6 +250,34 @@ def test_parse_noaa_solar_wind_accepts_current_rtsw_object_schema() -> None:
     assert wind.speed_kms == 420.0
     assert wind.density == 5.5
     assert wind.observed_at.isoformat() == "2026-06-10T11:58:00+00:00"
+
+
+@pytest.mark.parametrize("flag", [None, False, 0, 1, "true", "false"])
+def test_rtsw_parsers_require_explicit_json_true_active(flag) -> None:
+    row = {
+        "time_tag": "2026-06-10T11:59:00Z",
+        "active": flag,
+        "proton_density": 5.0,
+        "proton_speed": 420.0,
+        "proton_temperature": 1.0e5,
+    }
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_solar_wind([row], now=_now())
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_plasma_series([row], now=_now())
+
+
+def test_rtsw_parsers_reject_row_without_active_field() -> None:
+    row = {
+        "time_tag": "2026-06-10T11:59:00Z",
+        "proton_density": 5.0,
+        "proton_speed": 420.0,
+        "proton_temperature": 1.0e5,
+    }
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_solar_wind([row], now=_now())
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_plasma_series([row], now=_now())
 
 
 @pytest.mark.parametrize("tok", _NONFINITE)
