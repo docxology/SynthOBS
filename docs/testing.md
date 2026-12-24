@@ -66,16 +66,17 @@ cases), so the column sums to the full 1279-test suite.
 | `tests/test_artifacts.py`                |     5 | —            | engine-side binary artifact inspection: SHA-256 digests, PNG IHDR dimensions, WAV PCM metadata, fail-closed malformed-byte rejection |
 | `tests/test_promote_obs_evidence_tool.py`|     4 | —            | promotion-boundary wiring: manifest hashing/profiling, staged bundle writes vs dry-run, failed-gate and corrupt-capture fail-closed rejection |
 | `tests/test_interaction_and_layers.py`   |    24 | —            | seven feed targets, layer rail, marker drop, dashboard plans, dashboard command dry-runs                |
-| `tests/test_plugin_artifacts.py`         |    23 | 55–64, 93–94 | native C plugin/source static structure, optional real C syntax smoke, audio-reactive uniforms + envelope release hold, X-ray/Kp wiring, graph axes, inspector, dock, obspython bridge, φ/K_EGS pins |
+| `tests/test_plugin_artifacts.py`         |    25 | 55–64, 93–94 | native C plugin/source static structure, optional real C syntax smoke, audio-reactive uniforms + envelope release hold, X-ray/Kp wiring, graph axes, inspector, dock, obspython bridge, φ/K_EGS pins, telemetry response-size bound |
 | `tests/test_fail_closed_fuzz.py`         |    45 | 145–154, 183 | adversarial NaN/±Inf battery across parser, telemetry (incl. the sunspots `int()` boundary), Kp, gateway, SWO, interaction, and provenance boundaries, with positive controls |
 | `tests/test_c_parity_behavioral.py`      |    15 | 57–58        | compiles the real C limiter and standalone RTSW parser, asserting parity with Python across adversarial and freshness fixtures |
-| `tests/test_docs_contracts.py`           |    18 | —            | markdown links, generated figure and asset manifests, scholarship ledger and CFF metadata, public-release metadata and install path, no-box-drawing and cover guards, citation resolution, parser/gate documentation, canonical TODO and stale status-baseline guards, a measured-vs-documented test-count check, cross-reference uniqueness/resolution, and the stdlib-only-engine packaging guard |
+| `tests/test_docs_contracts.py`           |    23 | —            | markdown links, generated figure and asset manifests, scholarship ledger and CFF metadata, public-release metadata and install path, no-box-drawing and cover guards, citation resolution, parser/gate documentation, canonical TODO and stale status-baseline guards, a measured-vs-documented test-count check, figure-label baseline, CI/native doc contracts, cross-reference uniqueness/resolution, and the stdlib-only-engine packaging guard |
 | `tests/test_lean_invariants.py`          |     3 | —            | Lean scaffold has no `sorry` / custom `axiom`, `lake build` passes when Lake is available, and the Lean φ/K_EGS literals are bound to the Python constants |
 | `tests/test_obs_scenario_probe.py`       |     4 | —            | live scenario manifest schema, skip semantics, and `--require-live` exit behavior                       |
 | `tests/test_verification.py`             |    11 | —            | audio-meter ROI delta oracle, live-gate result validation, and fail-closed `ValueError` guards (bad metrics, dims, channels, ROI) — 100% of `verification.py` |
 | `tests/test_broadcast.py` | 24 | — | replay, watchdog, numerical boundaries, local export and HTTP |
 | `tests/test_bridge_operations.py` | 5 | — | explicit execution, ownership and command scope |
 | `tests/test_native_freshness.py` | 2 | — | compiled poll retention, expiry and display checks |
+| `tests/test_scholarship.py` | 8 | — | fail-closed scholarship ledger validation of malformed top-level, source, and claim shapes + CLI exit |
 | **Total**                                | **1279** |          |                                                                                                         |
 
 Every test uses real data, real computation, and real HTTP responses. The patterns:
