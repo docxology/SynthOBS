@@ -201,9 +201,19 @@ def test_native_rtsw_parser_matches_python_current_and_rejected_rows(tmp_path: P
 
     # Only an explicit JSON true may drive the on-air data path.
     for flag in (None, "true", 1, False):
-        rejected = run([{**feed[2], "active": flag}])
+        rejected_row = [{**feed[2], "active": flag}]
+        rejected = run(rejected_row)
         assert float(rejected[0]) == -1 and int(rejected[1]) == 0
-    assert float(run([{k: v for k, v in feed[2].items() if k != "active"}])[0]) == -1
+        with pytest.raises(TelemetryUnavailable):
+            parse_noaa_solar_wind(rejected_row, now=now, max_age_s=3600.0)
+        with pytest.raises(TelemetryUnavailable):
+            parse_noaa_plasma_series(rejected_row, now=now, max_age_s=3600.0)
+    missing_active = [{k: v for k, v in feed[2].items() if k != "active"}]
+    assert float(run(missing_active)[0]) == -1
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_solar_wind(missing_active, now=now, max_age_s=3600.0)
+    with pytest.raises(TelemetryUnavailable):
+        parse_noaa_plasma_series(missing_active, now=now, max_age_s=3600.0)
     assert float(run([feed[2], {**feed[2], "proton_speed": 401.0}])[0]) == -1
     assert float(run([feed[2], feed[2]])[0]) == 480
     assert float(run([{**feed[2], "proton_speed": "390junk"}])[0]) == -1

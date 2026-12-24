@@ -122,7 +122,7 @@ uv run --no-sync python scripts/generate_figures.py
 uv run --no-sync python -m pytest tests/ --cov=synthobs --cov-fail-under=90
 ```
 
-A retained verification run recorded 1,257 tests and 95.13% coverage.
+A retained verification run recorded 1,265 tests and 95.13% coverage.
 The suite uses numerical fixtures and local HTTP tests. See the
 [documentation index](docs/README.md) for the separate native OBS evidence
 and [offline manuscript build](docs/rendering.md).
