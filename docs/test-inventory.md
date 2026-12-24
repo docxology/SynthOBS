@@ -1,6 +1,6 @@
 # `tests/` — the real-input suite
 
-**1265 tests, 95.13 % coverage** on `src/synthobs` (≥ 90 % gate). Real I/O throughout —
+**1279 tests, 95.86 % coverage** on `src/synthobs` (≥ 90 % gate). Real I/O throughout —
 HTTP is exercised with `pytest-httpserver`, numerics with real concrete inputs (including
 `±1e9`, `±inf`, `nan`), files with real temp files, and the C plugin / Lean scaffold by
 reading and building the real artifacts.
@@ -33,9 +33,10 @@ PYTHONPATH="$PWD/src" python -m pytest tests/ -q
 | `test_provenance.py` | record packing, SHA checksum, LSB/visible signature, tamper evidence |
 | `test_provenance_verify_tool.py` | real PNG provenance-strip verification + CLI mismatch rejection |
 | `test_interaction_and_layers.py` | feed targets, layer rail, marker drop, dashboard plans |
-| `test_plugin_artifacts.py` | native C/source static structure, audio uniforms + envelope release hold, φ/K_EGS pins |
+| `test_plugin_artifacts.py` | native C/source static structure, audio uniforms + envelope release hold, φ/K_EGS pins, telemetry response-size bound |
 | `test_fail_closed_fuzz.py` | adversarial NaN/±Inf battery across every ingestion boundary |
-| `test_docs_contracts.py` | markdown links resolve, figure manifest, stale-baseline guards |
+| `test_docs_contracts.py` | markdown links resolve, figure manifest, stale-baseline and doc-contract guards |
+| `test_scholarship.py` | malformed scholarship ledger shapes fail closed with structured errors |
 | `test_lean_invariants.py` | Lean scaffold has no `sorry`/custom `axiom`; `lake build` passes when available |
 | `test_obs_scenario_probe.py` | live scenario manifest schema, skip semantics, `--require-live` exit |
 | `test_verification.py` | audio-meter ROI oracle, live-gate result validation, fail-closed `ValueError` guards |

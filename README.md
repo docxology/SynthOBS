@@ -54,19 +54,19 @@ Author affiliation: **FractiAI / Active Inference Institute**.
 ## Layout
 
 ```
-src/synthobs/        tested engine, 17 public modules (constants, layout, telemetry, swo, gateway, dsp, console, commands, interaction, layers, interference, history, provenance, artifacts, engine, scholarship, verification)
+src/synthobs/        tested engine, 18 public modules (constants, layout, telemetry, swo, gateway, dsp, console, commands, interaction, layers, interference, history, provenance, artifacts, engine, scholarship, verification, broadcast)
 plugin/fractisynth/  native libobs C plugin (CMake + src/fractisynth.c + locale)
 plugin/synthobs/     obspython console script (synthobs_console.py)
 scripts/             thin orchestrators (generate_figures.py, obs_scenario_probe.py, obs_ws_probe.py, verify_provenance_strip.py)
 lean/                Lean 4 invariant scaffold (console shape + fail-closed gates)
 docs/manuscript/     Technical Design Blueprint and retained evidence
 tests/               real-input suite, ≥90% coverage on src/
-ISA.md               Ideal State Artifact — system of record
+docs/history/ISA.md  Ideal State Artifact — system of record
 ```
 
 ### Package map
 
-Generated on 2026-11-12 from the `import` statements under `src/synthobs/`. An arrow from A to B means code in A imports B; arrows already implied by a longer path are left out, so the picture shows layering rather than every edge. It shows 12 of the package's 17 top-level parts: the largest ones that import or are imported by others.
+Generated on 2026-11-12 from the `import` statements under `src/synthobs/`. An arrow from A to B means code in A imports B; arrows already implied by a longer path are left out, so the picture shows layering rather than every edge. It shows 12 of the package's 18 top-level parts: the largest ones that import or are imported by others.
 
 ```mermaid
 flowchart LR
@@ -122,7 +122,7 @@ uv run --no-sync python scripts/generate_figures.py
 uv run --no-sync python -m pytest tests/ --cov=synthobs --cov-fail-under=90
 ```
 
-A retained verification run recorded 1,265 tests and 95.13% coverage.
+A retained verification run recorded 1,279 tests and 95.86% coverage.
 The suite uses numerical fixtures and local HTTP tests. See the
 [documentation index](docs/README.md) for the separate native OBS evidence
 and [offline manuscript build](docs/rendering.md).

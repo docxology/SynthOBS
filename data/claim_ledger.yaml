@@ -26,7 +26,7 @@ claims:
     artifact_path: tests/test_docs_contracts.py
   - claim_id: branch-coverage-baseline
     kind: number
-    value: "95.13%"
+    value: "95.86%"
     source: CURRENT_COVERAGE for the Python engine
     artifact_path: tests/test_docs_contracts.py
   - claim_id: retained-obs-canvas-width
