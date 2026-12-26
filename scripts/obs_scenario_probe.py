@@ -400,16 +400,13 @@ def _verify_audio(
                 "filterSettings": {},
             },
         )
-        try:
-            client.request(
-                "TriggerMediaInputAction",
-                {
-                    "inputName": media_name,
-                    "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART",
-                },
-            )
-        except ObsScenarioError:
-            pass
+        client.request(
+            "TriggerMediaInputAction",
+            {
+                "inputName": media_name,
+                "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART",
+            },
+        )
         time.sleep(max(settle_s, 1.0))
         _capture_png(client, source_name=scene, out_path=tone, width=width, height=height)
         manifest["captures"]["audio_tone"] = str(tone)
