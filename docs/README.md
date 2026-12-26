@@ -76,3 +76,10 @@ Author affiliation: **FractiAI / Active Inference Institute**.
 [`docxology/SynthOBS`](https://github.com/docxology/SynthOBS) is the canonical public
 distribution for this source tree. Use [release contract](RELEASE.md) as the source of
 truth for the release contract and clean-clone preflight.
+
+## Repository standard
+
+- [Documentation index](documentation-index.md)
+- [Public-repository standard](repository-standard.md)
+- [Verification commands](verification.md)
+- [API index](api/index.md)
