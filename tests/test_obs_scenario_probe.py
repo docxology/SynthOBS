@@ -86,3 +86,83 @@ def test_manifest_require_live_rejects_empty_or_missing_required_gates() -> None
 
     manifest["required_gates"] = []
     assert manifest_exit_code(manifest, require_live=True) == 1
+
+
+def test_failed_audio_restart_is_an_explicit_skip_without_audio_capture(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from scripts import obs_scenario_probe as probe
+
+    class RestartFailsClient:
+        def __init__(self) -> None:
+            self.requests: list[str] = []
+
+        def request(self, req_type: str, data=None):
+            self.requests.append(req_type)
+            if req_type == "TriggerMediaInputAction":
+                raise probe.ObsScenarioError("restart rejected")
+            return {}
+
+    monkeypatch.setattr(probe, "_capture_png", lambda *args, **kwargs: None)
+    client = RestartFailsClient()
+    manifest = initial_manifest(scene="S", url="ws://localhost:4455", width=64, height=64)
+    probe._verify_audio(
+        client,
+        manifest=manifest,
+        scene="S",
+        console_source="console",
+        out_dir=tmp_path,
+        width=64,
+        height=64,
+        audio_input_kind="ffmpeg_source",
+        settle_s=0.0,
+    )
+
+    assert "TriggerMediaInputAction" in client.requests
+    assert "audio_tone" not in manifest["captures"]
+    gate = manifest["gates"]["audio_reactivity"]
+    assert gate["status"] == "skip"
+    assert "restart rejected" in gate["metrics"]["error"]
+
+
+def test_successful_audio_restart_records_audio_tone_capture(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import numpy as np
+
+    from scripts import obs_scenario_probe as probe
+
+    class RestartWorksClient:
+        def __init__(self) -> None:
+            self.requests: list[str] = []
+
+        def request(self, req_type: str, data=None):
+            self.requests.append(req_type)
+            return {}
+
+    def fake_capture(client, *, source_name, out_path, width, height):
+        arr = np.zeros((8, 8, 4), dtype=np.uint8)
+        if out_path.name == "audio_tone.png":
+            arr[:] = 200
+        mpimg_imsave(out_path, arr)
+
+    from matplotlib.image import imsave as mpimg_imsave
+
+    monkeypatch.setattr(probe, "_capture_png", fake_capture)
+    client = RestartWorksClient()
+    manifest = initial_manifest(scene="S", url="ws://localhost:4455", width=64, height=64)
+    probe._verify_audio(
+        client,
+        manifest=manifest,
+        scene="S",
+        console_source="console",
+        out_dir=tmp_path,
+        width=64,
+        height=64,
+        audio_input_kind="ffmpeg_source",
+        settle_s=0.0,
+    )
+
+    assert client.requests.count("TriggerMediaInputAction") == 1
+    assert manifest["captures"]["audio_tone"] == str(tmp_path / "audio_tone.png")
+    assert manifest["gates"]["audio_reactivity"]["status"] != "skip"
