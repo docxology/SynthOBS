@@ -1,6 +1,6 @@
 # `tests/` — the real-input suite
 
-**1279 tests, 95.86 % coverage** on `src/synthobs` (≥ 90 % gate). Real I/O throughout —
+**1281 tests, 95.86 % coverage** on `src/synthobs` (≥ 90 % gate). Real I/O throughout —
 HTTP is exercised with `pytest-httpserver`, numerics with real concrete inputs (including
 `±1e9`, `±inf`, `nan`), files with real temp files, and the C plugin / Lean scaffold by
 reading and building the real artifacts.
