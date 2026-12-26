@@ -6,5 +6,5 @@ values so the published test count and coverage can never drift apart.
 
 from __future__ import annotations
 
-BASELINE_TEST_COUNT = "1279"
+BASELINE_TEST_COUNT = "1280"
 BASELINE_COVERAGE_PERCENT = "95.86"

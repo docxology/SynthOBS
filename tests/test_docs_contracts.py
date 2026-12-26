@@ -309,7 +309,7 @@ def test_scholarship_ledger_and_repository_citation_metadata_are_contracts() -> 
     assert result["source_count"] == 19
     assert result["claim_count"] == 10
     cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-    for token in ("cff-version: 1.2.0", "type: software", "version: \"1.618.0\"", "repository-code:", "license: MIT"):
+    for token in ("cff-version: 1.2.0", "type: software", "version: \"1.619.2\"", "repository-code:", "license: MIT"):
         assert token in cff
     assert cff.count("doi:") >= 3
 
@@ -547,3 +547,13 @@ def test_documented_test_count_matches_real_collection() -> None:
         f"CURRENT_TEST_COUNT={CURRENT_TEST_COUNT!r} but the suite actually collects "
         f"{measured!r} tests — update the baseline constant AND the status docs together."
     )
+
+
+def test_citation_version_matches_package_version() -> None:
+    import tomllib
+
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    version = pyproject["project"]["version"]
+    assert f'version: "{version}"' in cff
+    assert f'__version__ = "{version}"' in (ROOT / "src" / "synthobs" / "__init__.py").read_text(encoding="utf-8")
