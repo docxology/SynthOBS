@@ -78,8 +78,8 @@ the native transducer and the reference engine cannot drift apart silently.
 ```mermaid
 flowchart TB
     SRC["Tested Python engine<br/>src/synthobs — source of truth"]
-    SRC -->|"PHI = 1.6180339887…"| PHI{{"φ — golden LAYOUT constant"}}
-    SRC -->|"EGS_GATEWAY_KEY = φ·(1030/656.28)<br/>≈ 2.539427"| KEGS{{"K_EGS — solar-wind PHASE lock"}}
+    SRC -->|"PHI = 1.6180339887…"| PHI["φ — golden LAYOUT constant"]
+    SRC -->|"EGS_GATEWAY_KEY = φ·(1030/656.28)<br/>≈ 2.539427"| KEGS["K_EGS — solar-wind PHASE lock"]
 
     PHI --> V["video_calibrated_dims()<br/>round(dim · 1/φ), ≥ 1"]
     PHI --> A["phi_soft_limit()<br/>knee at τ/φ, tanh branch"]

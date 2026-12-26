@@ -3,7 +3,7 @@
 paper:
   title: "SynthOBS & FractiSynth (v1.618)"
   subtitle: "A Golden-Ratio Broadcast Console and Native Transducer Calibrated by Live Solar Telemetry"
-  version: "1.618"
+  version: "1.619.2"
   date: "2026-07-17"
   cover:
     image: "assets/obs/obs_scene_render.png"
@@ -59,3 +59,16 @@ testing:
   max_test_failures: 0
   max_infra_test_failures: 0
   max_project_test_failures: 0
+files:
+  - 00_abstract.md
+  - 01_introduction.md
+  - 02_architecture.md
+  - 03_modalities.md
+  - 04_fractisynth.md
+  - 05_swo.md
+  - 06_command_grammar.md
+  - 06a_command_macros_and_filter_routing.md
+  - 06b_command_telemetry_parse_pipeline_and_summary.md
+  - 07_implementation.md
+  - 08_evaluation_reproducibility.md
+  - 99_references.md
