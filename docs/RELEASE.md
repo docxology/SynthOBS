@@ -111,7 +111,7 @@ uv build
 uv run python scripts/package_smoke.py
 ```
 
-The expected current baseline is **1281 collected tests** and **95.86% coverage**
+The expected current baseline is **1282 collected tests** and **95.86% coverage**
 on `src/synthobs`. Figure generation must validate the versioned live evidence
 manifest before writing the analytical and live-capture figures.
 

@@ -30,7 +30,7 @@ uv sync --locked --extra dev --python 3.15
 uv run python -m pytest tests/ -q
 ```
 
-The suite collects **1281 tests**. A clean offline run reached **95.86 %
+The suite collects **1282 tests**. A clean offline run reached **95.86 %
 branch coverage** (≥ 90 % gate). It skips the full native source syntax probe
 when the matching OBS SDK headers are unavailable. The portable C parser
 parity harness runs independently of those headers.
@@ -49,7 +49,7 @@ the one annotated in that file's own test bodies where an ISC range applies.
 
 The **Tests** column is the *collected* count (parametrized cases expand — e.g.
 `test_constants_and_layout.py` fans geometry invariants across the φ grid into 742
-cases), so the column sums to the full 1281-test suite.
+cases), so the column sums to the full 1282-test suite.
 
 | File                                     | Tests | ISCs         | Covers                                                                                                  |
 | ---------------------------------------- | ----: | ------------ | ------------------------------------------------------------------------------------------------------- |
@@ -77,7 +77,7 @@ cases), so the column sums to the full 1281-test suite.
 | `tests/test_bridge_operations.py` | 5 | — | explicit execution, ownership and command scope |
 | `tests/test_native_freshness.py` | 2 | — | compiled poll retention, expiry and display checks |
 | `tests/test_scholarship.py` | 8 | — | fail-closed scholarship ledger validation of malformed top-level, source, and claim shapes + CLI exit |
-| **Total**                                | **1281** |          |                                                                                                         |
+| **Total**                                | **1282** |          |                                                                                                         |
 
 Every test uses real data, real computation, and real HTTP responses. The patterns:
 
