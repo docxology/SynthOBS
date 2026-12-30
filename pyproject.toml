@@ -1,4 +1,4 @@
-# SynthOBS / FractiSynth v1.619 — project configuration
+# SynthOBS / FractiSynth — project configuration
 # The tested Python engine that the native FractiSynth C plugin and the obspython
 # SynthOBS console script both mirror. Inherits workspace settings from root.
 
@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synthobs"
-version = "1.619.2"
+version = "2026.12.30"
 description = "Golden-ratio OBS broadcast console (SynthOBS) + native transducer (FractiSynth), driven by fail-closed live solar telemetry"
 authors = [
     {name = "Daniel Ari Friedman", email = "daniel@activeinference.institute"},

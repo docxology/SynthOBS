@@ -16,8 +16,8 @@ $$
 $$ {#eq:command_grammar-1}
 
 where $\Sigma^{*}$ is the set of all input lines, $\mathcal{C}$ is the closed set of
-typed commands $\{\textsf{ModeCommand},\textsf{BindCommand},\textsf{CalibrateCommand},
-\textsf{DashboardCommand}\}$, and $\bot$ is the fail-closed outcome — raised in code
+four typed commands (`ModeCommand`, `BindCommand`, `CalibrateCommand`, and
+`DashboardCommand`), and $\bot$ is the fail-closed outcome — raised in code
 as `CommandError`. Equation @eq:command_grammar-1 is the safety spine of the console:
 the image of every line is either a fully-validated command or an explicit refusal,
 never a silent no-op.

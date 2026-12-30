@@ -189,7 +189,7 @@ $$ {#eq:audio-meter-delta}
 The audio gate passes exactly when $D_R \ge 8.0$; $M_R$, the ROI dimensions,
 and the input channel count remain diagnostic metrics. For the current 1280 × 720
 capture, @eq:audio-meter-roi gives $R=(0,687,1280,33)$, so
-$\lvert R\rvert=42{,}240$ pixels.
+$\lvert R\rvert=42240$ pixels.
 
 The render-content gate uses luminance
 

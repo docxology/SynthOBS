@@ -65,7 +65,7 @@ $$
 \ell = \lvert\cos\phi_{\text{bias}}\rvert
 $$ {#eq:modalities-gateway-lock}
 
-with reference wind $v_{\text{ref}} = 400\ \mathrm{km\,s^{-1}}$ and lock strength
+with reference wind $v_{\text{ref}} = 400\ \mathrm{km/s}$ and lock strength
 $\ell \in [0,1]$ ($1$ a perfect lock, $0$ fully out of phase). The gateway key
 itself anchors El Gran Sol's optical scale to the hydrogen line:
 

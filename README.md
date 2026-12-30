@@ -34,7 +34,7 @@ Start with the [documentation index](docs/README.md), the
 [OBS installation guide](docs/build-and-install.md), or the
 [offline manuscript build](docs/rendering.md).
 
-[Stream a measured hour of solar wind with FourCast](docs/stream.md) using the new Python Browser Sources. The source tree targets 1.619.2. The archived release and its OBS evidence remain versioned separately.
+[Stream a measured hour of solar wind with FourCast](docs/stream.md) using the new Python Browser Sources. The Python package uses [planned CalVer `2026.12.30`](docs/guides/versioning-and-releases.md). FractiSynth retains native bundle version `1.619.2`. The archived release and its OBS evidence remain versioned separately.
 
 ## Public v1 distribution
 
@@ -186,12 +186,13 @@ metadata is in [`CITATION.cff`](CITATION.cff).
 ```text
 Friedman, Daniel Ari. SynthOBS & FractiSynth v1.618.0. FractiAI /
 Active Inference Institute. https://github.com/docxology/SynthOBS/releases/tag/v1.618.0
-DOI: 10.5281/zenodo.21418687
+DOI: 10.5281/zenodo.21418901 (concept DOI 10.5281/zenodo.21418687)
 ```
 
 See [`docs/scholarship.md`](docs/scholarship.md) for the claim-to-evidence and
-version-specific citation policy, and [`CITATION.cff`](CITATION.cff) for
-machine-readable citation metadata.
+version-specific citation policy. The [v1.618.0 citation](docs/releases/v1.618.0/CITATION.cff)
+comes from the tagged source. For development, cite the version from
+[`CITATION.cff`](CITATION.cff) together with the exact commit.
 
 ## Future work
 

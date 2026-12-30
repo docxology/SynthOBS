@@ -1,10 +1,20 @@
 # Changelog
 
 All notable changes to `SynthOBS` are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+New development uses [calendar versions](docs/guides/versioning-and-releases.md).
 
 ## [Unreleased]
+
+## [2026.12.30] (planned)
+
+### Changed
+
+- Align Python package and manuscript metadata for the development source.
+  Keep the tagged v1.618.0 citation and native bundle version independent.
+- Keep page numbers inside the page and fit the command and measurement
+  notation to the text column. Trace numerical claims to the engine,
+  verification baseline and retained OBS captures.
 
 ## [1.619.2] - 2026-12-26
 

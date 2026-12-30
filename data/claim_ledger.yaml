@@ -21,14 +21,14 @@ claims:
     artifact_path: src/synthobs/constants.py
   - claim_id: collected-test-baseline
     kind: number
-    value: 1257
-    source: CURRENT_TEST_COUNT, verified against actual pytest collection
-    artifact_path: tests/test_docs_contracts.py
+    value: 1282
+    source: BASELINE_TEST_COUNT, checked against collection by tests/test_docs_contracts.py
+    artifact_path: scripts/project_baseline.py
   - claim_id: branch-coverage-baseline
     kind: number
     value: "95.86%"
-    source: CURRENT_COVERAGE for the Python engine
-    artifact_path: tests/test_docs_contracts.py
+    source: BASELINE_COVERAGE_PERCENT for the Python engine
+    artifact_path: scripts/project_baseline.py
   - claim_id: retained-obs-canvas-width
     kind: number
     value: 3200
@@ -59,3 +59,123 @@ claims:
     value: 1858
     source: source PNG height
     artifact_path: docs/manuscript/assets/obs/obs_operator_window.png
+  - claim_id: golden-major
+    kind: number
+    value: "0.6180339887498948"
+    source: INV_PHI = 1 / PHI
+    artifact_path: src/synthobs/constants.py
+  - claim_id: golden-minor
+    kind: number
+    value: "0.3819660112501051"
+    source: INV_PHI_SQ = INV_PHI squared
+    artifact_path: src/synthobs/constants.py
+  - claim_id: console-buttons-per-mode
+    kind: number
+    value: 7
+    source: len(Console().buttons(mode)) for every Mode
+    artifact_path: src/synthobs/console.py
+  - claim_id: viewport-width
+    kind: number
+    value: 1920
+    source: assemble_viewport(1920, 1080).canvas.width
+    artifact_path: src/synthobs/layout.py
+  - claim_id: viewport-height
+    kind: number
+    value: 1080
+    source: assemble_viewport(1920, 1080).canvas.height
+    artifact_path: src/synthobs/layout.py
+  - claim_id: viewport-primary-width
+    kind: number
+    value: 1187
+    source: assemble_viewport(1920, 1080).primary.width
+    artifact_path: src/synthobs/layout.py
+  - claim_id: viewport-deck-width
+    kind: number
+    value: 733
+    source: assemble_viewport(1920, 1080).console.width
+    artifact_path: src/synthobs/layout.py
+  - claim_id: viewport-console-height
+    kind: number
+    value: 667
+    source: assemble_viewport(1920, 1080).console.height
+    artifact_path: src/synthobs/layout.py
+  - claim_id: viewport-telemetry-height
+    kind: number
+    value: 413
+    source: assemble_viewport(1920, 1080).telemetry.height
+    artifact_path: src/synthobs/layout.py
+  - claim_id: viewport-pixels
+    kind: number
+    value: 2073600
+    source: assemble_viewport(1920, 1080).canvas.area
+    artifact_path: src/synthobs/layout.py
+  - claim_id: split-span
+    kind: number
+    value: 1000
+    source: fig_golden_split input span
+    artifact_path: scripts/generate_figures.py
+  - claim_id: split-minor
+    kind: number
+    value: 382
+    source: golden_split(1000) residual after rounding
+    artifact_path: src/synthobs/layout.py
+  - claim_id: gateway-key-tolerance-exponent
+    kind: number
+    value: -6
+    source: Decimal exponent of the 1e-6 bound on the native EGS gateway key error
+    artifact_path: tests/test_plugin_artifacts.py
+  - claim_id: swo-flux-min
+    kind: number
+    value: 70
+    source: fig_swo first flux sample in sfu
+    artifact_path: scripts/generate_figures.py
+  - claim_id: swo-flux-max
+    kind: number
+    value: 255
+    source: fig_swo last flux sample in sfu
+    artifact_path: scripts/generate_figures.py
+  - claim_id: swo-spot-count-max
+    kind: number
+    value: 7
+    source: fig_swo largest simulated active-region count
+    artifact_path: scripts/generate_figures.py
+  - claim_id: swo-phase-min
+    kind: number
+    value: "16.18"
+    source: phase_vector(70, 7) rounded as displayed in fig_swo
+    artifact_path: src/synthobs/swo.py
+  - claim_id: swo-phase-max
+    kind: number
+    value: "412.60"
+    source: phase_vector(255, 1) rounded as displayed in fig_swo
+    artifact_path: src/synthobs/swo.py
+  - claim_id: reference-wind-kms
+    kind: number
+    value: 400
+    source: REFERENCE_SOLAR_WIND_KMS
+    artifact_path: src/synthobs/constants.py
+  - claim_id: design-wind-kms
+    kind: number
+    value: 551.7
+    source: DEFAULT_SOLAR_WIND_KMS
+    artifact_path: src/synthobs/constants.py
+  - claim_id: gateway-sweep-start-kms
+    kind: number
+    value: 200
+    source: fig_gateway first wind speed in km/s
+    artifact_path: scripts/generate_figures.py
+  - claim_id: gateway-sweep-end-kms
+    kind: number
+    value: 900
+    source: fig_gateway last wind speed in km/s
+    artifact_path: scripts/generate_figures.py
+  - claim_id: gateway-design-lock
+    kind: number
+    value: "0.9999"
+    source: gateway_filter(DEFAULT_SOLAR_WIND_KMS).lock_strength rounded to four decimals
+    artifact_path: src/synthobs/gateway.py
+  - claim_id: pulse-frequency-hz
+    kind: number
+    value: 29.94
+    source: CRAB_PULSAR_HZ design frequency
+    artifact_path: src/synthobs/constants.py

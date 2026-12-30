@@ -309,7 +309,7 @@ def test_scholarship_ledger_and_repository_citation_metadata_are_contracts() -> 
     assert result["source_count"] == 19
     assert result["claim_count"] == 10
     cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-    for token in ("cff-version: 1.2.0", "type: software", "version: \"1.619.2\"", "repository-code:", "license: MIT"):
+    for token in ("cff-version: 1.2.0", "type: software", "repository-code:", "license: MIT"):
         assert token in cff
     assert cff.count("doi:") >= 3
 
@@ -551,9 +551,46 @@ def test_documented_test_count_matches_real_collection() -> None:
 
 def test_citation_version_matches_package_version() -> None:
     import tomllib
+    from datetime import date
 
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
     version = pyproject["project"]["version"]
-    assert f'version: "{version}"' in cff
+
+    assert re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", version)
+    day = date.fromisoformat(version.replace(".", "-"))
+    current, references = cff.split("\nreferences:\n", 1)
+    assert f'\nversion: "{version}"\n' in current
+    archived = ROOT / "docs" / "releases" / "v1.618.0" / "CITATION.cff"
+    assert hashlib.sha256(archived.read_bytes()).hexdigest() == (
+        "e53c29c5c50922fa5e0c3ae484311dac30330b6f6e13724f31e401bb97943a62"
+    )
+    for token in ('version: "1.618.0"', 'date-released: "2026-07-17"',
+                  "10.5281/zenodo.21418901", "10.5281/zenodo.21418687",
+                  "https://github.com/docxology/SynthOBS/releases/tag/v1.618.0"):
+        assert token in references
+    code = json.loads((ROOT / "codemeta.json").read_text(encoding="utf-8"))
+    assert code["version"] == version
+    assert code["license"] == "https://spdx.org/licenses/MIT"
+    assert (ROOT / "LICENSE").read_text(encoding="utf-8").startswith("MIT License")
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    (package,) = (item for item in lock["package"] if item["name"] == "synthobs")
+    # uv normalizes numeric segments under PEP 440, e.g. 2027.01.02 -> 2027.1.2.
+    assert package["version"] == ".".join(str(int(part)) for part in version.split("."))
+    paper = (ROOT / "docs" / "manuscript" / "config.yaml").read_text(encoding="utf-8")
+    assert f'\n  version: "{version}"\n' in paper
+    headings = re.findall(r"^## \[\d.+$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+    if "  release_status: unreleased\n" in paper:
+        assert headings[0] == f"## [{version}] (planned)"
+        assert f'\n  date: "{day.isoformat()}"\n' in paper
+        assert not re.search(r"^(date-released|doi|url|identifiers):", current, re.M)
+        assert not re.search(r"^  (doi|date_released|version_doi|version_record|release_url):", paper, re.M)
+        assert 'doi_status: "archive concept 10.5281/zenodo.21418687 (unreleased source)"' in paper
+    else:
+        assert "  release_status: released\n" in paper
+        assert headings[0].startswith(f"## [{version}] - ")
+        assert '  doi: "10.5281/zenodo.21418687"' in paper
+        assert "  doi_status:" not in paper
+        assert "\ndate-released:" in current
+        assert f"/releases/tag/v{version}" in current
     assert f'__version__ = "{version}"' in (ROOT / "src" / "synthobs" / "__init__.py").read_text(encoding="utf-8")

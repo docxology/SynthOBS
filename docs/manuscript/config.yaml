@@ -1,10 +1,10 @@
-# SynthOBS / FractiSynth v1.618 — Technical Design Blueprint metadata.
+# SynthOBS / FractiSynth — development blueprint metadata.
 
 paper:
-  title: "SynthOBS & FractiSynth (v1.618)"
+  title: "SynthOBS & FractiSynth (development)"
   subtitle: "A Golden-Ratio Broadcast Console and Native Transducer Calibrated by Live Solar Telemetry"
-  version: "1.619.2"
-  date: "2026-07-17"
+  version: "2026.12.30"
+  date: "2026-12-30"
   cover:
     image: "assets/obs/obs_scene_render.png"
 
@@ -19,12 +19,10 @@ publication:
   github_repository: "docxology/SynthOBS"
   journal: "Technical Design Blueprint"
   year: "2026"
-  # Concept DOI: stable across all versions, always resolves to the latest
-  # Zenodo deposit. Use this (not a version-specific DOI) as the citable
-  # identifier printed on the manuscript cover, since it cannot change out
-  # from under a rendered PDF the way a version DOI can.
-  doi: "10.5281/zenodo.21418687"
-  release_url: "https://github.com/docxology/SynthOBS/releases/tag/v1.618.0"
+  release_status: unreleased
+  last_published_version: "1.618.0"
+  # Draft only. Use publication.doi and verify the linked cover before release.
+  doi_status: "archive concept 10.5281/zenodo.21418687 (unreleased source)"
 
 keywords:
   - "OBS Studio"
