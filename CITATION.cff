@@ -1,25 +1,15 @@
 cff-version: 1.2.0
 title: "SynthOBS & FractiSynth: A Golden-Ratio OBS Broadcast Console and Native Transducer"
 type: software
-message: "If you use SynthOBS or FractiSynth, cite the exact version or commit, this repository, the archival DOI, and the supporting sources listed below."
+message: "For development, cite this version and the exact commit. For the archived v1.618.0 software, cite the version DOI in the reference below."
 authors:
   - family-names: Friedman
     given-names: Daniel Ari
     affiliation: FractiAI / Active Inference Institute
     orcid: "https://orcid.org/0000-0001-6232-9096"
-version: "1.619.2"
-date-released: "2026-07-17"
-doi: "10.5281/zenodo.21418687"
+version: "2026.12.30"
 repository-code: "https://github.com/docxology/SynthOBS"
-url: "https://github.com/docxology/SynthOBS/releases/tag/v1.618.0"
 license: MIT
-identifiers:
-  - type: doi
-    value: "10.5281/zenodo.21418687"
-    description: "Zenodo concept DOI — always resolves to the latest archival deposit"
-  - type: doi
-    value: "10.5281/zenodo.21418901"
-    description: "Zenodo version DOI for the exact v1.618.0 archival deposit"
 keywords:
   - OBS Studio
   - libobs
@@ -34,6 +24,21 @@ abstract: >-
   figures, a versioned live OBS evidence bundle, fail-closed telemetry contracts,
   and a research-grade technical design manuscript.
 references:
+  - type: software
+    title: "SynthOBS & FractiSynth: A Golden-Ratio OBS Broadcast Console and Native Transducer"
+    authors:
+      - family-names: Friedman
+        given-names: Daniel Ari
+        affiliation: FractiAI / Active Inference Institute
+        orcid: "https://orcid.org/0000-0001-6232-9096"
+    version: "1.618.0"
+    date-released: "2026-07-17"
+    doi: "10.5281/zenodo.21418901"
+    url: "https://github.com/docxology/SynthOBS/releases/tag/v1.618.0"
+    identifiers:
+      - type: doi
+        value: "10.5281/zenodo.21418687"
+        description: "Zenodo concept DOI for the archive lineage"
   - type: article
     authors:
       - family-names: Wilkinson

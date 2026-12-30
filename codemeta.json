@@ -3,8 +3,8 @@
   "@type": "SoftwareSourceCode",
   "name": "SynthOBS",
   "description": "A golden-ratio broadcast console and native libobs transducer, calibrated by live solar telemetry.",
-  "version": "1.619.2",
-  "license": "https://spdx.org/licenses/Apache-2.0",
+  "version": "2026.12.30",
+  "license": "https://spdx.org/licenses/MIT",
   "codeRepository": "https://github.com/docxology/SynthOBS",
   "author": [
     {
@@ -12,6 +12,5 @@
       "givenName": "Daniel Ari",
       "familyName": "Friedman"
     }
-  ],
-  "dateCreated": "2026-12-26"
+  ]
 }

@@ -26,5 +26,6 @@
 
 ## Maintenance
 
-Section order is stable (numeric prefixes, `06a`/`06b` inserted between 06 and
-07). Do not renumber; add new sub-sections with letter suffixes.
+Keep the numbered sections in order. Place `06a` and `06b` between the command
+grammar and implementation sections. Give new subsections letter suffixes and
+preserve existing numbers.

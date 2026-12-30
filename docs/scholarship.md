@@ -43,7 +43,8 @@ repository URL identifies the continuing project; a version, commit, and release
 archive identify the particular object used for a result. This follows the six
 software-citation principles of importance, credit and attribution, unique
 identification, persistence, accessibility, and specificity ([Smith et al., 2016](https://force11.org/info/software-citation-principles-published-2016/)).
-The CFF file is the machine-readable citation surface for the release and follows the
+The [archived CFF](releases/v1.618.0/CITATION.cff) preserves the tagged release.
+The root CFF describes the development version and follows the
 [CFF schema guidance](https://github.com/citation-file-format/citation-file-format/blob/main/schema-guide.md).
 
 Release `v1.618.0` is tagged, released, and archived, so cite the exact tag and its

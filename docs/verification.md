@@ -18,8 +18,13 @@ Native jobs in `.github/workflows/verify.yml` additionally run the C parser beha
 | Figures/package | `scripts/generate_figures.py`, `uv build`, `scripts/package_smoke.py` |
 | Native plugin | `verify.yml` native-parser and native-build jobs |
 | Manuscript | `docs/manuscript/config.yaml` lists the 12 section sources, all placeholder-free; manuscript evidence lives under `docs/manuscript/` |
-| Versioning | `1.619.2` across `pyproject.toml`, `synthobs.__version__`, `CITATION.cff`, and `CHANGELOG.md` |
+| Versioning | Planned `2026.12.30` across `pyproject.toml`, `uv.lock`, `synthobs.__version__`, `CITATION.cff`, `codemeta.json`, the manuscript config and `CHANGELOG.md` |
 
 ## Expected results
 
-Engine tests pass at the 90% coverage floor, package smoke passes, and `check_compliance.py --root .` reports all required checks passed.
+Require at least 90% engine coverage and a passing package smoke test.
+Also run the manuscript source check and the required public Template
+checks. For a release, verify the [pinned reader workflow](rendering.md)
+and follow the [release contract](RELEASE.md). Record the renderer commit
+for each PDF and HTML pair. A development build with a newer renderer
+does not validate the release pin.
